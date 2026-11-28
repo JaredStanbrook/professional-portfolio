@@ -7,7 +7,7 @@ export const person = {
   name: "Jared Stanbrook",
   role: "Service Desk Officer",
   location: "Perth, Western Australia",
-  email: "jared.stanbrook@proton.me",
+  email: "jared@stanbrook.me",
   /** Built from worker/views/resume/data.ts by `npm run resume`. */
   resume: "/resume.pdf",
   /** The line under the name on the home page. */
