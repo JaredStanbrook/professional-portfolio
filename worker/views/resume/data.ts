@@ -55,7 +55,7 @@ export const resume: ResumeData = {
   name: "Jared Stanbrook",
   location: "Perth, Western Australia",
   contact: [
-    { text: "jared.stanbrook@proton.me", href: "mailto:jared.stanbrook@proton.me" },
+    { text: "jared@stanbrook.me", href: "mailto:jared@stanbrook.me" },
     { text: "GitHub", href: "https://github.com/JaredStanbrook" },
     { text: "Portfolio", href: "https://jared.stanbrook.me/" },
   ] satisfies ContactItem[],
