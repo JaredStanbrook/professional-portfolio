@@ -1,0 +1,33 @@
+---
+title: "Putting a Raspberry Pi to work in a sharehouse"
+readTime: 2
+subject: "Projects"
+date: "2023-09-03T18:44:00+08:00"
+---
+I've been building something for the sharehouse I live in, and it's reached the point where it works most days, so it's time to write it up. It's called Sheoak Tree Smart Monitor, after the house, and it's a Raspberry Pi that reads a handful of sensors and shows the house's state on a live web page.
+
+## What it does
+
+- Reads sensors and relays wired to the Pi's GPIO pins and records every change as an event.
+- Streams those changes to a dashboard in the browser as they happen.
+- Keeps the full event history in a database so I can look back at it.
+
+Nothing clever yet. The point was to build something end to end that runs all the time, on hardware I'm responsible for.
+
+## How it's built
+
+Python, because the GPIO libraries are good and I know it best. Flask serves the dashboard and an API. SQLAlchemy stores the events in SQLite.
+
+For live updates I used server-sent events rather than WebSockets. The browser opens one long-lived HTTP connection and the server pushes a line down it whenever something changes. Data only flows one way, server to browser, which is all a dashboard needs, and it's much less code than a WebSocket setup. If the connection drops, the browser reconnects on its own.
+
+## Things that went wrong
+
+The Pi kept corrupting its SD card when the power went out. SQLite was writing constantly and a power cut mid-write is bad news for cheap flash storage. I batched the writes and moved to a better card, and it's been fine since. A small UPS is on the wish list.
+
+I couldn't develop on my laptop because the sensor code only ran on a Pi. So I added a mock hardware mode that generates fake sensor events. Now I can run the whole thing anywhere, and I can demo it without carrying the Pi around. This ended up being the most useful thing I built, and it's the same idea as stubbing a dependency in a unit test, which finally made that lecture make sense.
+
+## What I want next
+
+I'd like the dashboard to know who's home without anyone installing an app or being watched by a camera. Phones announce themselves on the local network constantly, so the information is already there. That's the next project, and it'll need much more networking than I've used so far.
+
+The code is on my GitHub as `sheoak-tree` if you want to see how rough it is.

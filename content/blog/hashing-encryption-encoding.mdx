@@ -1,0 +1,42 @@
+---
+title: "Hashing, encryption and encoding are three different things"
+readTime: 2
+subject: "Security"
+date: "2023-02-19T17:31:00+08:00"
+---
+A tutor said something last year that stuck with me: half the security mistakes they see come from people using the word "encrypted" for things that aren't. So before third year starts, here's the distinction written down the way I'd explain it to a friend.
+
+## Encoding: changing the format
+
+Encoding turns data into a different representation so it can travel or be stored somewhere. Base64 is the common example. It turns any bytes into plain letters and numbers so they survive being put in an email or a URL.
+
+Anyone can reverse it. There's no key. `echo aGVsbG8= | base64 -d` prints `hello`.
+
+Encoding isn't security. If you see a password stored in Base64, it's stored in plain text with extra steps.
+
+## Encryption: hiding it, reversibly
+
+Encryption scrambles data so that only someone with the right key can turn it back. It's for things you need to read again later: a file on a laptop, a message in transit, a backup.
+
+Symmetric encryption (like AES) uses the same key to lock and unlock. Asymmetric encryption (like RSA) uses a pair: a public key anyone can use to lock, and a private key only the owner has to unlock. HTTPS uses both. Asymmetric to agree on a key safely, then symmetric for speed.
+
+The security of encryption lives entirely in the key. Strong algorithm, key in a text file next to the data, and you've got nothing.
+
+## Hashing: a one-way fingerprint
+
+A hash function takes any input and produces a fixed-length output. The same input always gives the same output, and you can't work backwards from the output to the input.
+
+That makes it good for two things:
+
+1. Checking integrity. If I download a file and its SHA-256 hash matches the one the publisher listed, it hasn't been changed. Forensics uses this constantly: you hash a drive image when you take it, so you can prove later it's untouched.
+2. Storing passwords. A site shouldn't store your password at all. It stores a hash, and when you log in it hashes what you typed and compares.
+
+For passwords specifically, a plain fast hash isn't enough. A graphics card can try billions of SHA-256 guesses a second. Password hashing uses deliberately slow functions (bcrypt, scrypt, Argon2, PBKDF2) with a random salt per user, so identical passwords don't produce identical hashes and each guess costs real time.
+
+## The quick test I use now
+
+- Can anyone reverse it without a secret? Encoding.
+- Can someone reverse it with a key? Encryption.
+- Is it never meant to be reversed? Hashing.
+
+It seems obvious written down. It didn't seem obvious in first year when all three were "the scrambled stuff".

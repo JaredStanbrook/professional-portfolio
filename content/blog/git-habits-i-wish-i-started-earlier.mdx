@@ -1,0 +1,42 @@
+---
+title: "Git habits I wish I'd started in first year"
+readTime: 2
+subject: "Tools"
+date: "2024-04-21T15:16:00+08:00"
+---
+For my first two years, Git was a backup button. `git add .`, `git commit -m "stuff"`, `git push`, and pray. This year I've had to work in shared repositories for group units, and I've been forced to learn to use it properly. A few habits made most of the difference.
+
+## Commit one change at a time
+
+A commit should do one thing, so its message can say what that thing is. "Fix login redirect" is useful in six months. "stuff" isn't.
+
+The trick that made this practical is `git add -p`. It walks through every changed chunk and asks whether to stage it. If I've fixed a bug and tidied some formatting in the same file, I can commit them separately.
+
+## Write messages for the person reading the history
+
+I use the Conventional Commits style now: `fix:`, `feat:`, `docs:` and so on, then a short summary in the imperative. "fix: stop logout clearing other sessions." It reads like a changelog when you scan `git log --oneline`, and it makes me decide what kind of change I'm actually making.
+
+## Branch for everything
+
+Even on solo projects. `main` is what works, and anything I'm trying goes on a branch. If the experiment fails I delete the branch and nothing on `main` ever knew.
+
+In group work this stopped most of our conflicts. Before, four people pushed to `main` and spent the night before a deadline untangling merges.
+
+## Read the diff before you commit
+
+`git diff --staged` before every commit. I've caught debugging `print` statements, a hardcoded password for a test database, and once a whole folder of build output I'd never meant to add. Which leads to:
+
+## Have a .gitignore from day one
+
+Build folders, `node_modules`, virtual environments, `.env` files with secrets. If it can be regenerated, or it's secret, it doesn't go in the repo. GitHub has templates for most languages.
+
+## Learn to undo things
+
+The commands that took the fear away:
+
+- `git restore <file>` throws away uncommitted changes to a file.
+- `git commit --amend` fixes the last commit's message or adds a forgotten file (before pushing).
+- `git revert <commit>` makes a new commit that undoes an old one, which is safe on shared branches.
+- `git reflog` shows everywhere `HEAD` has been, so you can find "lost" commits after a bad reset.
+
+None of this is advanced. I just wish someone had made me do it in first year, when the stakes were a single-file assignment and not a group project due at midnight.

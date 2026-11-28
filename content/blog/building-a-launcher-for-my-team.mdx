@@ -1,0 +1,39 @@
+---
+title: "Building a launcher for my team, and checking it actually helped"
+readTime: 2
+subject: "Automation"
+date: "2026-05-24T15:45:00+08:00"
+---
+In February I mentioned I was keeping a list of the things I open over and over at work. That list turned into a tool. It's a small desktop launcher that puts the team's approved tools, links and workflows one keystroke away, and more than 20 people on the service desk now use it.
+
+## The problem
+
+A lot of service desk work is switching between the same tools: the ticketing system, admin consoles, internal knowledge base pages, standard links we send to users. Each one is a few clicks or a search through bookmarks. Individually that's nothing. Across a whole shift, across a whole team, it adds up, and every context switch is a chance to lose your place in a call.
+
+## What I built
+
+A tray app with a quick-search overlay. Press the shortcut, type a few letters, hit enter, and the tool, link or workflow opens.
+
+- The catalogue of tools and links is plain files, so updating it doesn't need a new release.
+- Usage is logged locally, so I can see what's used and what isn't without sending anything anywhere.
+- Anything that needs elevated access sits behind admin-only panels, so a regular user never sees an action they shouldn't run.
+
+It's C# and .NET with WinUI 3, because that's what fits a managed Windows fleet, with xUnit tests around the parts that load and search the catalogue.
+
+## Doing it properly at work
+
+Building something for a corporate environment is different from building for my sharehouse. Before it went anywhere near other people's machines, I made sure it only launched things that were already approved, didn't need any extra permissions to run, and didn't collect anything beyond local usage counts. I also wrote short documentation, since if it breaks, the service desk is the one getting the call, and I'm on the service desk.
+
+## Did it help?
+
+I didn't want to just assume it did. From the local usage logs, the common lookups that used to take several clicks now take one search. Based on how often people use it and the time each lookup saves, I estimate it saves each person about six minutes a day. That's a rough estimate, not a stopwatch study, but across 20-odd people it's a couple of hours of team time a day back.
+
+The better signal is that people kept using it after the novelty wore off, and started asking for things to be added.
+
+## What I took from it
+
+The best automation ideas come from doing the job yourself. I'd never have known what to build without months of noticing the same clicks.
+
+Most of the design work was deciding what it shouldn't be allowed to do.
+
+Measure it, even roughly. Usage counts are a better case for a tool than my opinion of something I built.

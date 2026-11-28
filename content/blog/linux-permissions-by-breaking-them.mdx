@@ -1,0 +1,45 @@
+---
+title: "Learning Linux permissions by breaking them"
+readTime: 2
+subject: "Linux"
+date: "2022-03-06T16:48:00+08:00"
+---
+Over the summer break I locked myself out of my own files on the home lab, twice. Both times it was permissions. So at the start of second year I sat down and made sure I understood them properly, by deliberately breaking things in a throwaway VM.
+
+## The basics, in my words
+
+Every file has an owner, a group, and three sets of permissions: one for the owner, one for the group, one for everyone else. Each set is read (`r`), write (`w`) and execute (`x`).
+
+```
+$ ls -l report.txt
+-rw-r----- 1 jared staff 1204 Mar  6 15:10 report.txt
+```
+
+Here the owner `jared` can read and write, the `staff` group can read, and everyone else gets nothing.
+
+The numbers are just those bits added up: read is 4, write is 2, execute is 1. So `rw-` is 6, `r--` is 4, `---` is 0, and the file above is `640`.
+
+## The thing that confused me: directories
+
+On a file, `x` means "you can run this". On a directory it means "you can go into this and reach what's inside". Read on a directory only lets you list the names.
+
+This is how I locked myself out. I ran `chmod -R 644` on a folder to "tidy up" permissions. That removed `x` from every directory inside it, so I could see the folder names but couldn't open any of them. The fix was to set directories and files separately:
+
+```
+find shared -type d -exec chmod 755 {} +
+find shared -type f -exec chmod 644 {} +
+```
+
+## Experiments worth doing
+
+In a VM, with a second user account:
+
+- Make a file readable only by you, then try to read it as the other user. Then add both of you to a group and give the group read.
+- Remove `x` from a directory and try to `cd` into it, then try `ls` on it. Different errors, and that difference is the whole lesson.
+- Look at `/usr/bin/passwd`. It has an `s` where you'd expect an `x`. That's the setuid bit: it runs as its owner (root) no matter who starts it, which is how a normal user can change their own password in a file only root can write.
+
+## Why this matters for security
+
+Most of what I've read about privilege escalation on Linux so far comes down to something being more permissive than it should be: a script root runs that anyone can edit, or a setuid binary that shouldn't be. `find / -perm -4000 2>/dev/null` lists every setuid file on a system, and running it on my own server was the first time security stopped feeling abstract.
+
+The habit I've taken from this is to give the least access that works, and to add more when something actually needs it, not before.

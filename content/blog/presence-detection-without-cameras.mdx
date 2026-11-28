@@ -1,0 +1,37 @@
+---
+title: "Who's home? Presence detection with ARP, mDNS and SNMP"
+readTime: 2
+subject: "Projects"
+date: "2025-06-15T14:58:00+08:00"
+---
+A while ago I wrote about the Raspberry Pi monitor in our sharehouse and said the next step was working out who's home without cameras or an app. Semester's over, so I finally built it. It turned into the best networking revision I've done.
+
+The idea: everyone's phone is on the house Wi-Fi when they're home. The network already knows which devices are connected. I just have to ask it the right way.
+
+## ARP: who's on this network right now?
+
+Every device on a local network has to answer ARP. If the Pi asks "who has 192.168.1.42?", whoever has that address replies with their MAC address. Sweep the whole subnet and you get a list of everything that's awake.
+
+The catch is phones. To save battery, a phone with its screen off often stops answering for a while, so one missed reply doesn't mean someone has left. I treat a device as gone only after it's missed replies for several minutes.
+
+The other catch: modern phones use a random MAC address per network by default. It stays the same for a given network, so it still works at home, but it means you can't recognise a phone by its manufacturer.
+
+## mDNS: what's it called?
+
+ARP gives me MAC addresses, which are just numbers. mDNS (multicast DNS, the thing behind Bonjour and `.local` names) is how devices announce their names and services on a local network. Listening for those announcements lets me put a name to a lot of devices automatically, which made setting it up for each housemate much easier.
+
+## SNMP: ask the router
+
+The router keeps its own table of connected devices. SNMP is an old, standard protocol for reading management information from network gear, and it can read that table directly. It's the most reliable of the three, because the router knows about a device even when the phone is too sleepy to answer an ARP request.
+
+I use all three and combine them. SNMP for "is it connected", ARP to double-check, mDNS for names.
+
+## Then the data got interesting
+
+Once presence was reliable, the event history became useful. Combined with the sensor events, I had months of data on when the house was busy. I trained a few simple models with scikit-learn to spot regular patterns, like the usual time someone gets home. Nothing serious, but it was the first time I'd used machine learning on data I'd collected myself rather than a tutorial dataset.
+
+## Privacy, because it matters
+
+Everyone in the house agreed to this before I turned it on, and anyone can opt out by removing their device. Nothing leaves the house network. No cameras, no location tracking, nothing beyond "this device is connected to our Wi-Fi", which the router already knew.
+
+It's a good reminder of how much a local network reveals. Anyone with access to your router can see this much. That's a security lesson in itself.

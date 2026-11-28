@@ -1,0 +1,33 @@
+---
+title: "Image the drive first: notes from my forensics unit"
+readTime: 2
+subject: "Forensics"
+date: "2023-05-14T14:12:00+08:00"
+---
+This semester I'm finally doing the forensics half of my major. The first rule they drilled into us is that you never investigate the original evidence. You make an exact copy, prove it's exact, and work on the copy. It sounds like admin. It turned out to be the most interesting idea in the unit.
+
+## Why not just look?
+
+Turning on a computer changes it. Booting an operating system writes logs, updates timestamps and can clean up deleted files. Even opening a file updates its last accessed time on some systems. If you investigate the original, you're altering the thing you're trying to describe, and anyone on the other side can reasonably argue that what you found is something you caused.
+
+## The process we practised
+
+1. Write-block. The original drive is connected through a write blocker, hardware (or in our labs, a software equivalent) that lets the computer read the drive and refuses every write.
+2. Hash the original. Take a SHA-256 hash of the whole drive before copying.
+3. Image it. Make a bit-for-bit copy, including empty space, because deleted files live in "empty" space until something overwrites them. We used FTK Imager, and `dd` on Linux for comparison.
+4. Hash the image. If the hash matches the original, the copy is exact.
+5. Record everything. Who handled it, when, with what tool. This chain of custody is what makes the result usable later.
+
+Then the actual analysis happens on a copy of the image, and the original goes back in the bag.
+
+## What surprised me
+
+How much is recoverable. Deleting a file mostly removes the entry that points to it, not the data. In one lab we recovered photos from a USB stick that had been "formatted" with a quick format. A full overwrite is a different story, and solid state drives complicate things because they clear deleted blocks themselves in the background.
+
+How much is in the timestamps. Every file on NTFS carries several timestamps, and the pattern between them can show when something was copied onto a machine as opposed to created there. Half the lab was building a timeline from those alone.
+
+How boring the important part is. Most marks in the assessment were for documentation: hashes recorded, steps listed, nothing assumed. A finding you can't show your working for doesn't count.
+
+## The habit I'm keeping
+
+Outside forensics, the same idea applies to support work and to my own server. Before changing something you don't understand, take a copy, note what state it was in, and change one thing at a time. I've started snapshotting my lab VM before any experiment, which is the same rule at a much lower stake.

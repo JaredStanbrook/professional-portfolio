@@ -1,0 +1,39 @@
+---
+title: "First weeks as an intern: Django in a dev container"
+readTime: 2
+subject: "Web development"
+date: "2025-03-23T16:27:00+08:00"
+---
+I started a web development internship at Enveng Group last month. The team is building a Django application for environmental compliance: tracking obligations, the documents behind them, and who's responsible for each one. It's the first time I've worked in a codebase that other people depend on, and the first few weeks have mostly been about setup and habits.
+
+## Dev containers solved "works on my machine"
+
+The project runs in a Docker dev container. The repository includes a definition of the whole development environment (the Python version, system packages, database, editor extensions) and VS Code builds it and opens the project inside it.
+
+On day one I cloned the repo, opened it, waited for the container to build, and had a running app. No installing Postgres locally, no Python version conflicts with my uni projects. When someone adds a dependency, everyone gets it the next time their container rebuilds.
+
+It also means my laptop stays clean. Everything the project needs lives inside the container and disappears with it.
+
+## Django, coming from Flask
+
+I've built things in Flask, where you pick every part yourself. Django comes with almost everything already decided: the ORM, migrations, authentication, an admin site, forms, templates. It took a week to stop fighting that and start finding where Django wanted things to go.
+
+What I like now:
+
+- Models are the source of truth. Change a model, run `makemigrations`, and Django writes the database change for you.
+- The admin site gives the team a working back office for free while the real pages are built.
+- Permissions and groups are built in, which matters a lot in a compliance app where who can see and sign off on what is the whole point.
+
+## What I've worked on
+
+Mostly features around documentation and user roles: who can view, edit or approve an obligation, and making sure the pages respect that. I've learned to check permissions in the query itself, so a user never loads a record they shouldn't see, rather than loading everything and filtering it afterwards.
+
+## What I'm learning about working in a team
+
+Read before you write. I spent my first few days reading code and asking questions, and that was time well spent.
+
+Small pull requests get reviewed faster and break less.
+
+Ask early. I lost most of an afternoon on something a teammate answered in one sentence.
+
+I'll write more once I've shipped something bigger. So far the hardest part has been learning how this team already works. The Django has been the easy bit.

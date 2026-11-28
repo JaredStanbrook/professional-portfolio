@@ -3,6 +3,12 @@
 This site's own changes. Template releases are listed in the template's
 changelog; `frugal.json` records which one this site is on.
 
+## 2026-11-28 — Blog posts as files, and an import script
+
+- 20 posts live in `content/blog/` as Markdown, each with a `date:` line.
+- `npm run import-posts -- --email <author> --remote` uploads them to R2 and
+  writes their rows to D1, dated from that line. Re-running updates in place.
+
 ## 2026-11-18 — Rebuilt on the Frugal template (0.3.0)
 
 The React single-page app is replaced by the template's server-rendered

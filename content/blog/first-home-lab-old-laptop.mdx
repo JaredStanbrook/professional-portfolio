@@ -1,0 +1,32 @@
+---
+title: "My first home lab is an old laptop with the lid shut"
+readTime: 2
+subject: "Home lab"
+date: "2021-08-15T13:37:00+08:00"
+---
+Everyone online with a home lab seems to have a rack. Mine is an old laptop sitting on a shelf with the lid closed, running Ubuntu Server. It cost nothing and it has taught me more this semester than any single unit.
+
+## Why bother
+
+Uni labs are clean. Someone has already set up the VM, the network works, and if you break it you reset it. That's good for learning a concept, but it means you never deal with the boring parts: getting the thing onto the network, keeping it running when the power blips, finding out why it stopped answering after an update.
+
+I wanted something that was mine and could stay broken until I fixed it.
+
+## What I set up
+
+1. Installed Ubuntu Server with no desktop. The laptop's screen is off; I only reach it over SSH.
+2. Gave it a static address through a DHCP reservation on the router, so I always know where it is.
+3. Turned off password logins for SSH and used a key instead. This was the first security setting I changed on something real, and it was satisfying to watch the auth log fill up with failed attempts that didn't matter, once I'd briefly exposed it while testing port forwarding. I closed that again quickly.
+4. Stopped the laptop sleeping when the lid closes. This took longer than everything else combined. It's a single line in `/etc/systemd/logind.conf` (`HandleLidSwitch=ignore`), but I had to learn what systemd was before I knew where to look.
+
+## What I run on it
+
+Not much yet. A file share for my uni work, a cron job that backs that folder up to an external drive, and whatever I'm practising that week. Last week it was learning `ufw` so I could block everything except SSH and the file share.
+
+## What I've learned so far
+
+The biggest lesson wasn't technical. Everything I set up, I've had to fix at least once, and most of the time the fix was in a log I didn't know existed. I now check `journalctl` before I search the error message, which is a habit I didn't have in March.
+
+The other lesson is to write down what I changed. I keep a plain text file in my home directory with the date and what I did. When something broke three weeks after I changed it, that file was the only reason I worked it out.
+
+Next I'd like to try running a couple of services in Docker so I can tear them down without leaving a mess behind.

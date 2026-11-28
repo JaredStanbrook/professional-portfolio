@@ -1,0 +1,36 @@
+---
+title: "How I build software with AI assistants without losing the plot"
+readTime: 3
+subject: "AI"
+date: "2026-09-20T13:18:00+08:00"
+---
+Three years ago I wrote about a semester using ChatGPT and the rules I set for myself. A lot has changed since. AI assistants now work inside the codebase: they read the files, run the tests and make changes across a project. Most of what I build in my own time, including this site, now involves one. Here's how I use them in a way I'm comfortable putting my name to.
+
+## The platform behind this site
+
+This site runs on Frugal, a starter template I built for Cloudflare Workers. It's the same platform behind four other sites I run, including a booking system for a local headlight restoration business. It has passkey, TOTP and password sign-in with lockout, roles and permissions, an audit log, and migrations and deploys that run on every push.
+
+I designed it from the start so an AI assistant could build on it safely. That turned out to be mostly about the same things that make a codebase good for a human newcomer.
+
+## What makes a codebase safe for an assistant
+
+Write the rules down where the assistant will read them. The repository has a short guide covering where code goes, how to add a page, how to style things so dark mode doesn't break, and the security rules nobody should undo. An assistant follows instructions it can see. So does a new teammate.
+
+Let tests catch the mistakes nobody would notice. Some of the worst bugs produce no error at all: a colour that's unreadable in dark mode, a button that only appears on hover and so never appears on a phone. I've turned each of those into a test, so a change that reintroduces one fails the build.
+
+Keep security in one place. Sign-in, sessions and password handling live in one service, with tests for the properties that matter, like a wrong password and an unknown account getting the same response. An assistant can work on a page without being anywhere near that code.
+
+Deploy small, often and reversibly. Every push builds, migrates and deploys. Small changes are easy to review and easy to roll back.
+
+## How I actually work with one
+
+1. I decide what to build and why. The assistant is good at how and bad at what's worth doing.
+2. I ask for a plan first on anything non-trivial and read it before any code gets written.
+3. I review every change as if a junior colleague wrote it. Most are fine. Some are confidently wrong in exactly the way ChatGPT was in 2023, just with better formatting.
+4. I run it and look at it myself. Tests check that the HTML comes back. They don't check that it's readable.
+
+## What hasn't changed since 2023
+
+The rule from that first post still holds: if I couldn't spot it being wrong, I'm not ready to use the answer. The fundamentals I learned the slow way, subnetting by hand, breaking Linux permissions, reading packet captures, are exactly what let me review AI-written code with confidence. The assistant makes me faster, and the degree is how I know when to stop trusting it.
+
+I'm now working on Zipr, a tool that turns repeated tasks into shortcuts that run locally and can be shared across a team, with an assistant able to draft a shortcut that you test on the real machine before it runs. It's the launcher idea from work, rebuilt for anyone. More on that when it's ready.

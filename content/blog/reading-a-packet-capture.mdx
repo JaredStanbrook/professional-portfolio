@@ -1,0 +1,53 @@
+---
+title: "What actually happens when you load a web page, read from a packet capture"
+readTime: 2
+subject: "Networking"
+date: "2022-10-02T21:05:00+08:00"
+---
+"What happens when you type a URL and press enter?" is apparently a classic interview question. I could have given a rough answer before this semester. Then I opened Wireshark, loaded one page, and watched it happen, and the rough answer turned into something I can actually point at.
+
+Here's what I saw, in order, filtered down to the parts that matter.
+
+## 1. ARP: who has the router?
+
+If my laptop hasn't talked to the router recently, the first packets are ARP. My laptop knows the router's IP address (it got that from DHCP) but needs its MAC address to send anything on the local network. So it broadcasts "who has 192.168.1.1?" and the router answers.
+
+Filter: `arp`
+
+## 2. DNS: what's the address?
+
+Next my laptop asks a DNS server for the site's IP address. It's a small UDP packet to port 53 and a small answer back. Often there are two queries, one for an IPv4 address (an `A` record) and one for IPv6 (`AAAA`).
+
+Filter: `dns`
+
+The surprise was how many DNS lookups one page made. The page itself pulls fonts, scripts and images from other domains, and each new domain is another lookup.
+
+## 3. TCP: the handshake
+
+Now my laptop opens a connection to port 443 on that address. The three-way handshake is right there:
+
+1. `SYN` from me: I'd like to talk.
+2. `SYN, ACK` from the server: fine, I heard you.
+3. `ACK` from me: I heard you hearing me.
+
+Filter: `tcp.flags.syn == 1`
+
+Seeing the round-trip time between those first two packets made latency real. Every new connection costs at least one round trip before any data moves.
+
+## 4. TLS: agreeing on encryption
+
+After the handshake comes a TLS `Client Hello`. It's the last moment much of anything is readable. It includes the server name (SNI), which is how one IP address can host many sites, and it's why someone watching the network can still see which site you visited even over HTTPS. After the `Server Hello` and key exchange, everything is encrypted and Wireshark just shows "Application Data".
+
+Filter: `tls.handshake`
+
+## 5. The page
+
+The HTTP request and response are inside that encrypted data, so I couldn't read them in the capture. To see that layer I used the browser's developer tools instead, which showed the same story from the other side: one document, then dozens of requests for everything it referenced.
+
+## What I took away
+
+- Most of the "loading" time on a fast connection was setup: DNS, handshakes and TLS, repeated for every new domain.
+- HTTPS hides the content but not the fact that you connected, or to which name.
+- When a user says "a site won't load", there are now four or five distinct places I'd check, in order, instead of one vague one.
+
+If you're studying networking, capture your own traffic for ten minutes and try to name every protocol you see. It's the best hour I've spent this semester.

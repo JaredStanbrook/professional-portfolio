@@ -27,7 +27,8 @@
     "format": "prettier --check .",
     "format:write": "prettier --write .",
     "preview": "npm run build && wrangler dev",
-    "test": "vitest run"
+    "test": "vitest run",
+    "import-posts": "tsx scripts/import-posts.ts"
   },
   "dependencies": {
     "@hono/vite-dev-server": "^0.23.0",

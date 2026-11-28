@@ -1,0 +1,46 @@
+---
+title: "Subnetting by hand until it clicked"
+readTime: 2
+subject: "Networking"
+date: "2021-05-30T15:02:00+08:00"
+---
+Subnetting was the first topic in my degree that I couldn't get through by reading the slides twice. I could follow a worked example, then freeze on the next question. What fixed it was doing about forty of them on paper over two weekends, so this is the method that finally stuck.
+
+## The one idea underneath it
+
+An IPv4 address is 32 bits. The prefix length (the `/24` in `192.168.1.0/24`) says how many of those bits name the network. Whatever's left names hosts on that network.
+
+Everything else falls out of that. A `/24` leaves 8 host bits, so 2⁸ = 256 addresses. You lose two: the first is the network address and the last is the broadcast address. That leaves 254 usable hosts.
+
+## The block size trick
+
+The thing that made me faster was finding the "interesting octet" and the block size.
+
+Take `/26`. The first three octets are fully network bits (24 bits), and two more bits spill into the fourth octet. The mask's fourth octet is `11000000`, which is 192, so the mask is `255.255.255.192`.
+
+The block size is 256 minus that value: 256 − 192 = 64. Subnets start every 64 addresses:
+
+| Subnet | Network | First host | Last host | Broadcast |
+| --- | --- | --- | --- | --- |
+| 1 | .0 | .1 | .62 | .63 |
+| 2 | .64 | .65 | .126 | .127 |
+| 3 | .128 | .129 | .190 | .191 |
+| 4 | .192 | .193 | .254 | .255 |
+
+So if a question asks which subnet `192.168.1.140/26` is on, I don't convert anything to binary any more. 140 sits between 128 and 191, so it's on the `.128` network with broadcast `.191`.
+
+## Working backwards from host counts
+
+Exam questions often go the other way: "you need 50 hosts per subnet, what prefix do you use?"
+
+Find the smallest power of two that's at least the hosts plus two. 50 + 2 = 52, and the next power of two is 64, which is 6 host bits. 32 − 6 = 26, so `/26`.
+
+I got this wrong for a while by forgetting the plus two. A `/27` gives 32 addresses, 30 usable, and 30 isn't 50, but 2⁵ = 32 looks close enough to fool you at 11pm.
+
+## What actually helped
+
+- Writing out the powers of two up to 2¹⁶ at the top of every practice page until I didn't need to.
+- Checking every answer with `ipcalc` on Linux afterwards, not before.
+- Explaining it to someone who didn't care. Mostly my housemate, who now knows what a broadcast address is against their will.
+
+The reason it matters beyond the exam: every time I look at a router's settings now, the mask tells me how big the network is and where it ends. That's the first thing I'd want to know if something on it stopped talking.

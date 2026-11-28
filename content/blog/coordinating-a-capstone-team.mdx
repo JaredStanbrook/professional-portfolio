@@ -1,0 +1,43 @@
+---
+title: "Coordinating a six-person capstone team"
+readTime: 2
+subject: "Career"
+date: "2025-10-12T19:40:00+08:00"
+---
+This semester is my final capstone. Our team of six, TeamFixIT, is building Port Scan Delta Reporter for Murdoch's IT staff, and I'm the project activity coordinator. We're past the halfway mark, so here's what I've learned about running a team, while it's fresh.
+
+## The project
+
+IT staff run port scans across a lot of hosts. A full scan report is long, and most of it is the same as last week. What they care about is what changed: a port that opened, a service that appeared, a host that's new. So our tool runs scheduled Nmap scans, compares each run with the previous one, and reports only the differences, with CSV exports and a dashboard to track exposure over time.
+
+It's Python, with Flask and SQLAlchemy, and Nmap doing the scanning.
+
+## What coordinating actually involves
+
+Less code than I expected and more communication. Most weeks look like this:
+
+- Turning the client's goals into tasks small enough that someone can finish one in a few days.
+- Matching tasks to people based on what they're good at and what they want to learn.
+- Tracking milestones and saying early when one is at risk.
+- Running design reviews so decisions are made together and written down.
+- Being the one who talks to the client, so their feedback reaches the whole team in the same form.
+
+## Things that worked
+
+Agree the data model before anyone writes a page. In week three we spent a whole meeting on how to represent a scan and a change between two scans. It felt slow. It meant the scanner, the comparison logic and the dashboard could be built in parallel without stepping on each other.
+
+Write decisions down. A short decision log saved us repeatedly from relitigating things two weeks later.
+
+A short weekly check-in where everyone says what they finished, what's next and what's blocking them. Blockers are the important part. Most problems are cheap if they're raised on Monday and expensive on Friday.
+
+## Things I'd do differently
+
+I took on too much of the code myself at the start, which made me the bottleneck. Delegating properly meant accepting that someone else would do it differently from me, and that different is usually fine.
+
+I assumed silence meant things were going well. It sometimes meant someone was stuck and didn't want to say so. Now I ask directly.
+
+## What I'm taking from it
+
+Leading a team is a support job. My work is mostly removing whatever is in everyone else's way. That's the same instinct as the help desk and disability support work, just pointed at teammates.
+
+We deliver in December. I'll write a follow-up after the handover.
