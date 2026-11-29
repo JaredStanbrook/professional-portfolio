@@ -4,6 +4,7 @@ readTime: 2
 subject: "Networking"
 date: "2021-05-30T15:02:00+08:00"
 ---
+
 Subnetting was the first topic in my degree that I couldn't get through by reading the slides twice. I could follow a worked example, then freeze on the next question. What fixed it was doing about forty of them on paper over two weekends, so this is the method that finally stuck.
 
 ## The one idea underneath it
@@ -21,11 +22,11 @@ Take `/26`. The first three octets are fully network bits (24 bits), and two mor
 The block size is 256 minus that value: 256 − 192 = 64. Subnets start every 64 addresses:
 
 | Subnet | Network | First host | Last host | Broadcast |
-| --- | --- | --- | --- | --- |
-| 1 | .0 | .1 | .62 | .63 |
-| 2 | .64 | .65 | .126 | .127 |
-| 3 | .128 | .129 | .190 | .191 |
-| 4 | .192 | .193 | .254 | .255 |
+| ------ | ------- | ---------- | --------- | --------- |
+| 1      | .0      | .1         | .62       | .63       |
+| 2      | .64     | .65        | .126      | .127      |
+| 3      | .128    | .129       | .190      | .191      |
+| 4      | .192    | .193       | .254      | .255      |
 
 So if a question asks which subnet `192.168.1.140/26` is on, I don't convert anything to binary any more. 140 sits between 128 and 191, so it's on the `.128` network with broadcast `.191`.
 
