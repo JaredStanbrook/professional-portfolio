@@ -10,7 +10,7 @@
  */
 
 import type { AppConfig } from "../config/app.config";
-import { person, socials } from "../views/portfolio/content";
+import { person, skillGroups, socials } from "../views/portfolio/content";
 
 /** The site itself. Home page only — it describes the whole domain once. */
 export const websiteSchema = (app: AppConfig) => ({
@@ -25,7 +25,8 @@ export const websiteSchema = (app: AppConfig) => ({
 
 /**
  * The person the site is about. Home page only, where every one of these
- * facts is on the page: name, role, place, email and the profile links.
+ * facts is on the page: name, role, employer, university, skill areas, place,
+ * email and the profile links.
  */
 export const personSchema = (app: AppConfig) => {
   return {
@@ -34,6 +35,9 @@ export const personSchema = (app: AppConfig) => {
     "@id": new URL("/#person", app.origin).toString(),
     name: person.name,
     jobTitle: person.role,
+    worksFor: { "@type": "Organization", name: person.employer },
+    alumniOf: { "@type": "CollegeOrUniversity", name: "Murdoch University" },
+    knowsAbout: skillGroups.map((g) => g.label),
     email: `mailto:${person.email}`,
     url: new URL("/", app.origin).toString(),
     address: {

@@ -1,24 +1,110 @@
 // worker/views/portfolio/content.ts
 //
 // Everything the portfolio says about Jared, as data. Editing a role, a
-// project or a link means editing this file and nothing else.
+// project or a link means editing this file and nothing else. The résumé
+// (worker/views/resume/data.ts) reads the skills from here too, so the two
+// cannot drift apart.
+//
+// Every claim here should be one Jared can back up in an interview. Numbers
+// say whether they were measured or estimated, and team work says who did
+// what.
 
 export const person = {
   name: "Jared Stanbrook",
+  /** The line under the name: the kind of role, in a recruiter's words. */
+  headline: "IT Support Professional & Automation Developer",
   role: "Service Desk Officer",
+  employer: "Bunnings",
   location: "Perth, Western Australia",
   email: "jared@stanbrook.me",
   /** Built from worker/views/resume/data.ts by `npm run resume`. */
   resume: "/resume.pdf",
-  /** The line under the name on the home page. */
+  degree: "Bachelor of IT, Cyber Security & Forensics, Murdoch University",
+  /** The value proposition under the headline. */
   summary:
-    "I'm on the service desk at Bunnings, helping people get unstuck, and I build software in my own time.",
+    "I support people on the Bunnings IT service desk, and I build the tools that take repeat work off it.",
+  lookingFor:
+    "Open to IT support, service desk, systems administration, IT automation and entry-level security roles.",
   about: [
-    "I studied for a Bachelor of IT at Murdoch University, majoring in Cyber Security & Forensics, while doing disability support through my own small business, forklift and production-line work, and a contract on a drill rig. Those jobs were mostly about turning up, sorting problems out on the spot and looking after people, and I still work that way.",
-    "I like helping people and making things I'm proud of. On the service desk that means fixing the problem in front of me, then building something so it doesn't come back: a launcher for the team's tools is now used by more than 20 people. I also led a six-person team through our capstone project, and I run five websites on a platform I built, one of them a booking system for a local business.",
-    "I'm open to IT roles in support, systems, automation or security, on a team I can learn from and help the next person along. Out of habit I build things to be secure by default, documented and easy to support, because on the service desk I'm the one who gets the call when they aren't.",
+    "I've worked on the Bunnings IT service desk since January 2026, after a Bachelor of IT at Murdoch University with a major in Cyber Security & Forensics. Alongside the degree I ran a small disability support business and did forklift, production-line and drill-rig work. Those jobs were mostly about turning up, sorting problems out on the spot and looking after people, and I still work that way.",
+    "On the desk I fix the problem in front of me, then look at why it happened. When the answer is repeat work, I build something so nobody has to do it by hand again. I build things to be secure by default, documented and tested, because on the service desk I'm the one who gets the call when they aren't.",
   ],
 };
+
+/**
+ * The evidence strip under the opening. Each one links to where it is shown
+ * in full. `note` is where an estimate says it is an estimate.
+ */
+export const highlights: { figure: string; label: string; note?: string; href: string }[] = [
+  {
+    figure: "20+",
+    label: "colleagues use a service desk launcher I built",
+    note: "My estimate: about 6 minutes saved per person per day",
+    href: "#project-launcher",
+  },
+  {
+    figure: "6",
+    label: "people on the capstone team I coordinated, where I was also lead developer",
+    note: "A network security tool for Murdoch University IT staff",
+    href: "#project-port-scan-delta-reporter",
+  },
+  {
+    figure: "68%",
+    label: "of 41 help desk requests handled on my own during my placement",
+    note: "Logged over eight shifts at Murdoch University",
+    href: "/it-help-desk",
+  },
+  {
+    figure: "5",
+    label: "live websites on an authentication and permissions platform I built",
+    note: "Including a booking site for a local business",
+    href: "#project-frugal",
+  },
+];
+
+/** Grouped by the kind of work, not by how impressive the tool sounds. */
+export const skillGroups: { label: string; items: string[] }[] = [
+  {
+    label: "IT support",
+    items: [
+      "Incident and request management",
+      "Hardware and software troubleshooting",
+      "Account access (Active Directory)",
+      "Escalation notes",
+      "Printing, Wi-Fi and software access",
+    ],
+  },
+  {
+    label: "Systems",
+    items: ["Windows", "Linux", "Docker", "Raspberry Pi", "Cloudflare Workers"],
+  },
+  {
+    label: "Automation and scripting",
+    items: ["Python", "C# / .NET", "Bash", "Windows automation (pywin32)", "GitHub Actions"],
+  },
+  {
+    label: "Development",
+    items: [
+      "TypeScript",
+      "Flask",
+      "Django",
+      "SQL (SQLite, PostgreSQL)",
+      "Git",
+      "Automated testing (pytest, xUnit, Vitest)",
+    ],
+  },
+  {
+    label: "Networking and security",
+    items: [
+      "TCP/IP, DNS and DHCP",
+      "Nmap",
+      "ARP, mDNS and SNMP",
+      "MFA, passkeys and TOTP",
+      "Role-based access control",
+      "Microsoft SC-900",
+    ],
+  },
+];
 
 export const socials = [
   {
@@ -41,94 +127,213 @@ export const socials = [
   },
 ];
 
+export interface Link {
+  text: string;
+  href: string;
+}
+
+export interface CaseStudy {
+  problem: string;
+  context: string;
+  contribution: string;
+  approach: string;
+  outcome: string;
+  /** What a reviewer can check for themselves, or why there is nothing. */
+  evidence: string;
+  links?: Link[];
+}
+
 export interface Project {
+  /** The anchor: #project-<id>. */
+  id: string;
   title: string;
   /** What it is, in a few words, shown beside the title. */
   kind: string;
   /** Where the title links: the live site, or the repository if public. */
   href?: string;
   body: string;
+  /** The result, one line. Featured projects only. */
+  result?: string;
   stack: string[];
   image?: string;
+  /** Alt text for `image`. */
+  imageAlt?: string;
+  caseStudy?: CaseStudy;
 }
 
 // Private repositories are described, never linked: no repository URL, no
 // internal names, nothing from their docs beyond what the product does.
-export const projects: Project[] = [
+// Nothing from Bunnings beyond what the tool does and how many use it.
+
+/** In order of relevance to IT support, systems and automation roles. */
+export const featuredProjects: Project[] = [
   {
+    id: "launcher",
     title: "Service desk launcher",
-    kind: "Automation for my team",
-    body: "A tray app with a quick-search overlay that puts the team's approved tools, links and workflows one keystroke away. Catalogues are plain files, usage is logged locally, and privileged actions sit behind admin-only panels.",
+    kind: "IT automation for the Bunnings service desk",
+    body: "A Windows tray app that puts the service desk's approved tools, links and workflows one search away.",
+    result: "Used by 20+ colleagues. Estimated saving of about 6 minutes per person per day.",
     stack: ["C#", ".NET", "WinUI 3", "xUnit"],
+    caseStudy: {
+      problem:
+        "Service desk work means opening the same tools, consoles and reference links many times a shift. Each one is a few clicks through bookmarks or menus, and every switch is a chance to lose your place during a call.",
+      context:
+        "I noticed the repetition doing the job myself. It affects everyone on the desk, so a small saving on each lookup adds up across the team.",
+      contribution: "I designed and built the app and maintain its catalogue of tools and links.",
+      approach:
+        "C# and .NET with WinUI 3. A keyboard shortcut opens a quick-search overlay over whatever you're doing. The catalogue is plain files, so adding a link doesn't need a new release. Usage is counted locally and nothing is sent anywhere, and privileged actions sit behind admin-only panels. Tested with xUnit.",
+      outcome:
+        "More than 20 colleagues use it. I estimate it saves each of them about six minutes a day, roughly two hours of team time daily across 20 people. That is my own estimate, not a measured study.",
+      evidence:
+        "An internal tool: the code and screenshots belong to my employer, so they aren't published. I'm happy to walk through how it works in an interview.",
+    },
   },
   {
+    id: "port-scan-delta-reporter",
     title: "Port Scan Delta Reporter",
-    kind: "Network security, capstone project",
+    kind: "Network security · university capstone · team of six",
     href: "https://github.com/TeamFixIT/portscan-delta-reporter",
-    body: "Scheduled port scans across many hosts that report only what changed since the last run, with CSV exports and a dashboard for tracking exposure. I coordinated the six-person team that built it for Murdoch University.",
+    body: "Scheduled Nmap scans that report only what changed since the last run, built for Murdoch University's IT staff.",
+    result:
+      "Delivered on deadline. I coordinated the team and was its lead developer and architect.",
     stack: ["Python", "Flask", "SQLAlchemy", "Nmap"],
     image: "https://stanbrook.me/portscan-delta-reporter-preview.png",
+    imageAlt: "The Port Scan Delta Reporter dashboard",
+    caseStudy: {
+      problem:
+        "A full port scan report is long, and most of it matches last week's. What IT staff need to see is the change: a port that opened, a new service, a new host.",
+      context:
+        "Our capstone client was Murdoch University's IT staff. The team was six final-year IT students working over one semester, July to December 2025.",
+      contribution:
+        "As Project Activity Coordinator I planned and delegated the work, tracked milestones against the client's goals, ran design reviews and coordinated with the client. I was also the lead developer: the team's README credits me with the architecture and most of the backend, and I made most of the repository's commits. Teammates led the documentation, the UI templates and research.",
+      approach:
+        "Python and Flask, organised into blueprints and services, with SQLAlchemy for storage and Nmap doing the scanning. Scans run on a schedule as background jobs; each result is compared with the previous run, and the differences appear on a dashboard and in CSV exports. Admin roles control who can manage scans.",
+      outcome: "Delivered to the client on deadline. The repository is now archived as a demo.",
+      evidence: "The public repository, including its commit history and the team roles table.",
+      links: [
+        { text: "Repository", href: "https://github.com/TeamFixIT/portscan-delta-reporter" },
+        { text: "TeamFixIT site", href: "https://teamfixit.github.io" },
+      ],
+    },
   },
   {
+    id: "window-layout",
+    title: "Window Layout",
+    kind: "Windows desktop automation",
+    href: "https://github.com/JaredStanbrook/win-remember-me",
+    body: "Saves and restores a Windows workspace: window positions, snapped layouts, closed apps and Edge tabs. Installs from an offline bundle on machines without internet access.",
+    result: "A working desktop back in one command after a restart.",
+    stack: ["Python", "pywin32", "PySide6", "pytest"],
+    caseStudy: {
+      problem:
+        "After a restart, getting a working desktop back (the right apps open, windows where they were, the browser tabs you had) takes several minutes, every time.",
+      context:
+        "I built it for my own daily setup, where restarts are routine and a lot of windows are open at once.",
+      contribution: "Sole developer.",
+      approach:
+        "Python with pywin32 and psutil. A layout is saved as JSON with each window's position, process and executable path. Restoring repositions windows, including snapped layouts, and relaunches anything missing. Edge tabs are captured through the browser's remote debugging interface. An optional PySide6 GUI sits over the command line, and a build script makes an offline bundle of wheels with CMD, PowerShell and shell installers for machines that can't reach the internet.",
+      outcome:
+        "Save and restore are one command each, with or without the GUI. Tests cover the layout logic, the file schema and the offline bundle builder.",
+      evidence: "The public repository, with its README, tests and install scripts.",
+      links: [{ text: "Repository", href: "https://github.com/JaredStanbrook/win-remember-me" }],
+    },
+  },
+  {
+    id: "frugal",
+    title: "Frugal",
+    kind: "Authentication and permissions platform · runs this site",
+    href: "https://github.com/JaredStanbrook/frug-template",
+    body: "A starter platform for Cloudflare Workers sites, with passkey, TOTP and password sign-in, account lockout, roles and permissions, and an audit log.",
+    result: "Runs five live sites, including this one and a booking site for a local business.",
+    stack: ["TypeScript", "Hono", "Cloudflare Workers", "D1", "HTMX", "Vitest"],
+    image: "/images/projects/frugal.webp",
+    imageAlt: "The Frugal template's sign-in page",
+    caseStudy: {
+      problem:
+        "Every small site I built needed the same hard parts again: sign-in, sessions, permissions, database migrations and deployment. Authentication is where a mistake costs the most.",
+      context:
+        "I run several sites for myself and a local business, and wanted one well-tested base instead of several copies of the same auth code.",
+      contribution:
+        "I designed it, set its security rules and review every change. I built it with an AI coding assistant (Claude Code), which wrote much of the code under my direction; the commit history shows that split. It started as the platform layer of an earlier app of mine.",
+      approach:
+        "TypeScript on Cloudflare Workers, with Hono, server-rendered JSX, HTMX, and D1 through Drizzle. Roles are read from the database on every request, sessions can be revoked, a wrong password and an unknown account get the same response, and nothing leaves the auth service carrying a credential. Tests enforce those rules, along with dark-mode and touch-target conventions. Every push builds, migrates and deploys.",
+      outcome: "Five live sites run on it, including this one.",
+      evidence: "The public repository, with its test suite, CI workflow and architecture notes.",
+      links: [{ text: "Repository", href: "https://github.com/JaredStanbrook/frug-template" }],
+    },
+  },
+  {
+    id: "elevation-restoration",
     title: "Elevation Restoration",
     kind: "Website for a local business",
     href: "https://elevation.stanbrook.me",
-    body: "A headlight restoration business in Perth: online booking with availability worked out from existing bookings, before-and-after galleries, reviews and an owner's admin area.",
+    body: "Online booking for a Perth headlight restoration business, with before-and-after galleries, reviews and an admin area for the owner.",
+    result: "Live at elevation.stanbrook.me, built and hosted by me.",
     stack: ["TypeScript", "Hono", "Cloudflare Workers", "D1"],
     image: "/images/projects/elevation-restoration.webp",
+    imageAlt: "The Elevation Restoration home page",
+    caseStudy: {
+      problem:
+        "A small headlight restoration business needed customers to be able to book online and see examples of the work.",
+      context: "The owner has no IT staff, so the site had to be simple to run day to day.",
+      contribution: "I built the site and host it, on Frugal.",
+      approach:
+        "TypeScript, Hono and D1 on Cloudflare Workers. Free booking times are worked out from existing bookings, so the owner doesn't keep a separate calendar. The owner's admin area sits behind Frugal's sign-in and roles.",
+      outcome: "Live at elevation.stanbrook.me.",
+      evidence: "The live site.",
+      links: [{ text: "Live site", href: "https://elevation.stanbrook.me" }],
+    },
   },
+];
+
+/** Worth a line each, below the featured work. */
+export const otherProjects: Project[] = [
   {
+    id: "zipr",
     title: "Zipr",
-    kind: "Automation with AI in the loop, in private development",
-    body: "Turns tasks you repeat into shortcuts that run on your own computer, and lets a team share, version and sync them. You write a shortcut yourself or have an AI assistant draft it, then test it on the real machine before it runs. The desktop client is Rust and Tauri and works offline. The Go API runs on multi-tenant PostgreSQL with row-level security, OAuth2 sign-in and a contract-tested REST interface.",
-    stack: ["Rust", "Tauri", "React", "Go", "PostgreSQL", "Redis", "OAuth2", "Docker"],
+    kind: "Automation tool, in private development",
+    body: "Turns tasks you repeat into shortcuts that run on your own computer, shared and synced across a team. A Rust and Tauri desktop client over a Go API on PostgreSQL with row-level security.",
+    stack: ["Rust", "Tauri", "Go", "PostgreSQL"],
   },
   {
-    title: "Frugal",
-    kind: "Starter template, runs this site",
-    href: "https://github.com/JaredStanbrook/frug-template",
-    body: "The platform behind this site and four others, set up so an AI assistant can build on it safely. It has passkey, TOTP and password sign-in with lockout, roles and permissions, an audit log, and database migrations and deploys that run on every push.",
-    stack: ["TypeScript", "Hono", "Cloudflare Workers", "D1", "HTMX", "Tailwind CSS"],
-    image: "/images/projects/frugal.webp",
-  },
-  {
+    id: "sheoak-tree",
     title: "Sheoak Tree Smart Monitor",
-    kind: "Sensors and machine learning on a Raspberry Pi",
+    kind: "Monitoring on a Raspberry Pi",
     href: "https://github.com/JaredStanbrook/sheoak-tree",
-    body: "Streams a sharehouse's sensor and relay state to a live dashboard. It works out who's home from the local network over ARP, mDNS and SNMP, and trains models on the event history to spot patterns. A mock hardware mode lets you demo it with no sensors attached.",
-    stack: ["Python", "Flask", "SQLAlchemy", "Server-sent events", "scikit-learn", "Raspberry Pi"],
-    image: "https://stanbrook.me/sensor-monitor-preview.png",
+    body: "Streams a sharehouse's sensor and relay state to a live dashboard and works out who's home from the local network (ARP, mDNS, SNMP). A mock hardware mode runs it without sensors.",
+    stack: ["Python", "Flask", "SQLAlchemy", "Raspberry Pi"],
   },
   {
-    title: "Window Layout",
-    kind: "Automating the daily setup",
-    href: "https://github.com/JaredStanbrook/win-remember-me",
-    body: "Saves and restores a Windows workspace: window positions and snapped layouts, relaunching closed apps and reopening Edge tabs. Ships as an offline install bundle for machines without internet access.",
-    stack: ["Python", "pywin32", "PySide6", "Windows"],
+    id: "help-desk-log",
+    title: "Help desk client log",
+    kind: "Built during my help desk placement",
+    href: "/it-help-desk",
+    body: "A small web app that replaced the student desk's paper client records and feedback forms.",
+    stack: ["TypeScript", "Hono", "Cloudflare D1"],
   },
   {
-    title: "Blender Timelapse",
-    kind: "Blender extension",
-    href: "https://github.com/JaredStanbrook/blender-timelapse",
-    body: "Records a fixed-camera timelapse of a model while you keep working, then exports it to video. Tested against 219 automated checks on Blender 5.2.",
-    stack: ["Python", "Blender API"],
-    image: "/images/projects/blender-timelapse.webp",
-  },
-  {
+    id: "tenant-system",
     title: "Tenant System",
     kind: "Full-stack web app",
     href: "https://github.com/JaredStanbrook/tenant-system",
-    body: "Property management for tenants and landlords: bills and expenses, payment confirmations, properties and sign-in.",
-    stack: ["TypeScript", "Hono", "HTMX", "Drizzle ORM", "Cloudflare Workers"],
-    image: "https://stanbrook.me/tenant-system-preview.png",
+    body: "Property management for tenants and landlords: bills, expenses, payment confirmations and sign-in.",
+    stack: ["TypeScript", "Hono", "HTMX", "Drizzle ORM"],
   },
   {
+    id: "blender-timelapse",
+    title: "Blender Timelapse",
+    kind: "Blender extension, built with an AI assistant",
+    href: "https://github.com/JaredStanbrook/blender-timelapse",
+    body: "Records a fixed-camera timelapse of a model while you keep working. Its testing report covers 219 automated checks on Blender 5.2.",
+    stack: ["Python", "Blender API"],
+  },
+  {
+    id: "greenova",
     title: "Greenova",
-    kind: "Built at Enveng Group",
+    kind: "Team project at Enveng Group",
     href: "https://github.com/enveng-group/dev_greenova",
-    body: "A Django application for environmental compliance: obligations, documents and who is responsible for what, developed in Docker dev containers.",
+    body: "A Django application for environmental compliance that I contributed features to during my internship.",
     stack: ["Python", "Django", "Docker"],
-    image: "https://stanbrook.me/greenova-preview.png",
   },
 ];
 
@@ -138,46 +343,70 @@ export interface Role {
   /** Who it was for. Left out, the row shows the title alone. */
   org?: string;
   href?: string;
-  body: string;
+  /** "Employment", "Internship" or "Capstone project": kept distinct on purpose. */
+  type: string;
+  bullets: string[];
   skills: string[];
 }
 
 export const experience: Role[] = [
   {
-    period: "Jan 2026–Present",
+    period: "Jan 2026 – Present",
     title: "Service Desk Officer",
     org: "Bunnings",
-    body: "Full-time IT support for team members: logging, prioritising and resolving incidents and requests, and escalating with clear notes. Built an internal launcher that puts the team's tools one search away, because I'd rather automate a repeat job than do it twice. More than 20 people use it, and I estimate it saves each of them about 6 minutes a day.",
+    type: "Full-time",
+    bullets: [
+      "First-line IT support for team members: logging, prioritising and resolving incidents and service requests.",
+      "Troubleshooting hardware, software, account access (Active Directory) and connectivity, and escalating to other teams with clear notes.",
+      "Built the service desk launcher, now used by more than 20 colleagues.",
+    ],
     skills: ["IT support", "Incident management", "Troubleshooting", "Active Directory"],
   },
   {
-    period: "Jul–Dec 2025",
+    period: "Jul – Dec 2025",
     title: "Project Activity Coordinator",
     org: "TeamFixIT, Murdoch University",
     href: "https://teamfixit.github.io",
-    body: "Led a six-person capstone team building a network security monitoring tool for Murdoch University's IT staff. Planned and delegated the work, tracked milestones against the client's goals, ran design reviews and delivered on deadline.",
-    skills: ["Project management", "Team leadership", "Systems design", "Client coordination"],
+    type: "Capstone project",
+    bullets: [
+      "Coordinated a six-person team building a network security tool for Murdoch University's IT staff.",
+      "Planned and delegated the work, tracked milestones against the client's goals, ran design reviews and delivered on deadline.",
+      "Lead developer: designed the architecture and wrote most of the Flask backend.",
+    ],
+    skills: ["Project coordination", "Team leadership", "Python", "Client communication"],
   },
   {
-    period: "Feb–May 2025",
-    title: "Web Developer (internship)",
+    period: "Feb – May 2025",
+    title: "Web Developer",
     org: "Enveng Group",
-    body: "Built features for a Django compliance application: backend logic, user roles and documentation workflows, working in Docker dev containers.",
-    skills: ["Django", "Docker", "Backend development", "Teamwork"],
+    type: "Internship",
+    bullets: [
+      "Contributed backend features to Greenova, a Django application for environmental compliance: user roles, documentation and workflow management.",
+      "Worked in Docker and VS Code dev containers alongside the development team.",
+    ],
+    skills: ["Django", "Docker", "Backend development"],
   },
   {
-    period: "Aug–Nov 2024",
-    title: "Help Desk Technician (internship)",
+    period: "Aug – Nov 2024",
+    title: "Help Desk Technician",
     org: "Murdoch University",
     href: "/it-help-desk",
-    body: "Tier 1 support on the library's help desk: printing, software installs, connectivity and account access for students.",
-    skills: ["Customer service", "Communication", "Troubleshooting"],
+    type: "Internship",
+    bullets: [
+      "Tier 1 support for students in the library: software access, printing, Wi-Fi and accounts.",
+      "Logged 41 support interactions over eight shifts and handled 68% of them on my own.",
+      "Built a small web app to replace the desk's paper client records and feedback forms.",
+    ],
+    skills: ["Customer service", "Troubleshooting", "Documentation"],
   },
   {
-    period: "2021–2025",
+    period: "2021 – 2025",
     title: "Disability support, warehousing and drilling",
-    body: "Disability support worker running my own small business, forklift and production-line work at Jasol, and a contract on a drill rig at Sahara.",
-    skills: ["Reliability", "Communication", "Problem-solving"],
+    type: "While studying",
+    bullets: [
+      "Disability support worker through my own small business, forklift and production-line work at Jasol, and a contract on a drill rig at Sahara.",
+    ],
+    skills: ["Reliability", "Communication", "Working under pressure"],
   },
 ];
 

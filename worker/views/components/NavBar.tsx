@@ -15,6 +15,7 @@ type NavItem = { to: string; name: string; icon: string };
 const menuConfig: Record<string, NavItem[]> = {
   default: [
     { to: "/", name: "Portfolio", icon: "user" },
+    { to: "/resume", name: "Résumé", icon: "file-text" },
     { to: "/blog", name: "Writing", icon: "book-open" },
     { to: "/grade-calculator", name: "Grade calculator", icon: "calculator" },
   ],

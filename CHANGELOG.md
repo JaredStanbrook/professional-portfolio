@@ -3,6 +3,23 @@
 This site's own changes. Template releases are listed in the template's
 changelog; `frugal.json` records which one this site is on.
 
+## 2026-11-29 — Portfolio and résumé repositioned for IT support roles
+
+- The home page opens with a headline (IT Support Professional & Automation
+  Developer), the current role, a résumé download and email, then four
+  evidence cards that link to their proof.
+- Projects are ordered by relevance to support, systems and automation roles.
+  Five featured projects carry a case study (problem, context, contribution,
+  approach, outcome, evidence) in a fold-out; the rest are a compact list.
+- New About and Skills sections; experience is bulleted and labelled as
+  employment, internship or capstone. The in-page index now actually stays on
+  screen, and the nav has a Résumé item.
+- The pointer-following hero cursor is gone; the name's one-time load
+  animation stays.
+- Résumé: headline, plain-text links (LinkedIn included), grouped skills,
+  one-line achievement bullets, conventional section order. Still one A4 page.
+- Skills live in one place (`content.ts`) shared by the site's Person schema.
+
 ## 2026-11-28 — Blog posts as files, and an import script
 
 - 20 posts live in `content/blog/` as Markdown, each with a `date:` line.

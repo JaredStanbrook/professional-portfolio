@@ -1,6 +1,6 @@
 // worker/views/resume/Resume.tsx
 //
-// The résumé as one A4 page, a copy of the Word original down to the point.
+// The résumé as one A4 page, laid out like the Word original it replaced.
 // It is a document, not a site page: its own <html>, no nav, no theme. Paper
 // is white and ink is black in either mode, because this is what prints and
 // what becomes public/resume.pdf. Content lives in ./data.ts.
@@ -36,11 +36,10 @@ body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #000
 }
 a { color: #00f; text-decoration: underline; }
 
-.top { display: flex; justify-content: space-between; align-items: flex-start; }
+.top { display: block; }
 .name { font-size: 20pt; font-weight: 700; line-height: 22.3pt; }
-.reach { text-align: right; line-height: 11.5pt; padding-right: 6.9pt; margin-top: -0.9pt; }
-.reach .sep { color: #000; }
-.reach .sep-faint { color: #c8c8ff; }
+.headline { font-size: 11pt; line-height: 14pt; margin-top: 1pt; }
+.reach { line-height: 12.5pt; margin-top: 3pt; }
 
 h2 {
   font-size: 11pt; font-weight: 700; line-height: 12.3pt;
@@ -65,6 +64,8 @@ li::before { content: "•"; position: absolute; left: 0; font-size: 14pt; line-
 li.dash::before { content: "-"; font-size: 10pt; line-height: 13.8pt; }
 .edu li { line-height: 13.8pt; }
 .meta-italic { font-style: italic; }
+.url { font-weight: 400; }
+.skills div + div { margin-top: 1pt; }
 
 .actions { max-width: 595.28pt; margin: 16px auto 0; padding: 0 12px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; }
 .actions a, .actions button {
@@ -83,7 +84,15 @@ li.dash::before { content: "-"; font-size: 10pt; line-height: 13.8pt; }
 const Entry: FC<{ entry: ResumeEntry; italicMeta?: boolean }> = ({ entry, italicMeta }) => (
   <div class="entry">
     <div class="row">
-      <b>{entry.title}</b>
+      <span>
+        <b>{entry.title}</b>
+        {entry.url && (
+          <span class="url">
+            {" | "}
+            <a href={`https://${entry.url}`}>{entry.url}</a>
+          </span>
+        )}
+      </span>
       <span class={italicMeta ? "meta-italic" : ""}>{entry.meta}</span>
     </div>
     <ul>
@@ -149,19 +158,22 @@ const fitScript = `<script>
 export const ResumeSheet: FC<{ resume: ResumeData }> = ({ resume }) => (
   <main class="sheet">
     <header class="top">
-      <h1 class="name">{resume.name}</h1>
+      <div>
+        <h1 class="name">{resume.name}</h1>
+        <p class="headline">{resume.headline}</p>
+      </div>
       <div class="reach">
-        <div>{resume.location}</div>
-        <div>
-          {resume.contact.map((c, i) => (
-            <>
-              {i > 0 && (
-                <span class={i === resume.contact.length - 1 ? "sep-faint" : "sep"}> | </span>
-              )}
-              {c.href ? <a href={c.href}>{c.text}</a> : c.text}
-            </>
-          ))}
-        </div>
+        {resume.contact.map((line, row) => (
+          <div>
+            {row === 0 && <>{resume.location} | </>}
+            {line.map((c, i) => (
+              <>
+                {i > 0 && " | "}
+                {c.href ? <a href={c.href}>{c.text}</a> : c.text}
+              </>
+            ))}
+          </div>
+        ))}
       </div>
     </header>
 
@@ -169,28 +181,18 @@ export const ResumeSheet: FC<{ resume: ResumeData }> = ({ resume }) => (
     <p>{resume.profile}</p>
 
     <h2>Skills</h2>
-    <p>{resume.skills.join("\u00a0| ")}</p>
+    <div class="skills">
+      {resume.skills.map((g) => (
+        <div>
+          <b>{g.label}:</b> {g.items.join(", ")}
+        </div>
+      ))}
+    </div>
 
     <h2>Experience</h2>
     <div>
       {resume.experience.map((e) => (
         <Entry entry={e} />
-      ))}
-    </div>
-
-    <h2>Certificates</h2>
-    <div>
-      {resume.certificates.map((c) => (
-        <div>
-          <b>{c.name}:</b> {c.detail}
-        </div>
-      ))}
-    </div>
-
-    <h2>Education</h2>
-    <div class="edu">
-      {resume.education.map((e) => (
-        <Education entry={e} />
       ))}
     </div>
 
@@ -201,8 +203,21 @@ export const ResumeSheet: FC<{ resume: ResumeData }> = ({ resume }) => (
       ))}
     </div>
 
-    <h2>References</h2>
-    <p>{resume.references}</p>
+    <h2>Education</h2>
+    <div class="edu">
+      {resume.education.map((e) => (
+        <Education entry={e} />
+      ))}
+    </div>
+
+    <h2>Certifications</h2>
+    <div>
+      {resume.certifications.map((c) => (
+        <div>
+          <b>{c.name}:</b> {c.detail}
+        </div>
+      ))}
+    </div>
   </main>
 );
 

@@ -9,6 +9,12 @@
 //
 // Keep it to one A4 page. `npm run resume` stops with an error if it runs
 // onto a second, rather than quietly shipping a two-page PDF.
+//
+// Written for applicant tracking systems as much as people: conventional
+// headings, one column, plain text for every link, skills grouped under
+// labels. Wording and dates match worker/views/portfolio/content.ts.
+
+import { person } from "../portfolio/content";
 
 export interface ContactItem {
   text: string;
@@ -18,6 +24,8 @@ export interface ContactItem {
 /** A role or a project: bold title left, where and when right, then bullets. */
 export interface ResumeEntry {
   title: string;
+  /** Shown after the title as a plain-text link, e.g. a repository. */
+  url?: string;
   /** Right-hand side, e.g. "Enveng Group | Feb – May 2025". */
   meta: string;
   bullets: string[];
@@ -38,55 +46,78 @@ export interface EducationEntry {
   dashed?: string[];
 }
 
-export interface ResumeData {
-  name: string;
-  location: string;
-  contact: ContactItem[];
-  profile: string;
-  skills: string[];
-  experience: ResumeEntry[];
-  certificates: { name: string; detail: string }[];
-  education: EducationEntry[];
-  projects: ResumeEntry[];
-  references: string;
+export interface SkillGroup {
+  label: string;
+  items: string[];
 }
 
+export interface ResumeData {
+  name: string;
+  /** The line under the name: the kind of role. */
+  headline: string;
+  location: string;
+  /** Each inner list is one line of the header, joined with bars. */
+  contact: ContactItem[][];
+  profile: string;
+  skills: SkillGroup[];
+  experience: ResumeEntry[];
+  projects: ResumeEntry[];
+  education: EducationEntry[];
+  certifications: { name: string; detail: string }[];
+}
+
+const site = (path: string) => ({ text: path, href: `https://${path}` });
+
 export const resume: ResumeData = {
-  name: "Jared Stanbrook",
-  location: "Perth, Western Australia",
+  name: person.name,
+  headline: person.headline,
+  location: person.location,
   contact: [
-    { text: "jared@stanbrook.me", href: "mailto:jared@stanbrook.me" },
-    { text: "GitHub", href: "https://github.com/JaredStanbrook" },
-    { text: "Portfolio", href: "https://jared.stanbrook.me/" },
-  ] satisfies ContactItem[],
+    [{ text: person.email, href: `mailto:${person.email}` }],
+    [
+      site("linkedin.com/in/jaredstanbrook"),
+      site("github.com/JaredStanbrook"),
+      site("jared.stanbrook.me"),
+    ],
+  ],
 
   profile:
-    "Service Desk Officer and Cyber Security & Forensics graduate. I support people day to day, led a six-person team through a university capstone, and build software in my own time, including a launcher my team uses and five live websites. Open to IT support, systems, automation and security roles.",
+    "IT support professional on the Bunnings service desk with a Bachelor of IT (Cyber Security & Forensics). I resolve incidents for team members daily and build tools that remove repeat work, including a launcher 20+ colleagues use.",
 
   skills: [
-    "IT Support",
-    "Troubleshooting",
-    "Active Directory",
-    "Windows",
-    "Linux",
-    "Networking",
-    "Automation",
-    "Bash",
-    "Python",
-    "Docker",
-    "Git",
-    "TypeScript",
-    "Go",
-    "Rust",
-    "C#/.NET",
-    "React",
-    "Node.js",
-    "Django",
-    "PostgreSQL",
-    "MySQL",
-    "SQLite",
-    "Cloudflare Workers",
-    "AI-assisted development",
+    {
+      label: "IT support",
+      items: [
+        "Incident and request management",
+        "Troubleshooting",
+        "Active Directory",
+        "Documentation",
+        "Customer service",
+      ],
+    },
+    {
+      label: "Systems",
+      items: ["Windows", "Linux", "Docker", "Raspberry Pi", "Cloudflare Workers"],
+    },
+    {
+      label: "Automation and scripting",
+      items: ["Python", "C#/.NET", "Bash", "pywin32", "GitHub Actions"],
+    },
+    {
+      label: "Development",
+      items: [
+        "TypeScript",
+        "Flask",
+        "Django",
+        "SQL (SQLite, PostgreSQL)",
+        "Git",
+        "pytest, xUnit, Vitest",
+      ],
+    },
+    {
+      label: "Networking and security",
+      items: ["TCP/IP", "DNS", "DHCP", "Nmap", "ARP, mDNS, SNMP", "MFA, passkeys, TOTP", "RBAC"],
+    },
   ],
 
   experience: [
@@ -95,41 +126,65 @@ export const resume: ResumeData = {
       meta: "Bunnings | Jan 2026 – Present",
       bullets: [
         "Provide first-line IT support to team members, logging, prioritising and resolving incidents and requests.",
-        "Troubleshoot hardware, software, account access and connectivity issues, escalating with clear notes.",
-        "Built a desktop launcher (C#, .NET, WinUI) used by 20+ staff, saving each ~6 min a day.",
+        "Troubleshoot hardware, software, connectivity and Active Directory account issues; escalate with clear notes.",
+        "Developed a C#/.NET desktop launcher used by 20+ colleagues; estimated saving ~6 minutes per user per day.",
       ],
     },
     {
       title: "Project Activity Coordinator, Port Scan Delta Reporter",
-      meta: "Capstone Project, Murdoch University | Jul – Dec 2025",
+      meta: "Capstone project, Murdoch University | Jul – Dec 2025",
       bullets: [
-        "Led a 6-member team to deliver a staff-facing network security tool.",
-        "Managed full lifecycle: planning, architecture, documentation, and deadline delivery.",
+        "Coordinated a six-person team delivering a network security tool for Murdoch University IT staff, on deadline.",
+        "Planned and delegated work, tracked milestones against client goals and ran design reviews.",
+        "Lead developer: designed the architecture and wrote most of the Python/Flask backend (scheduled Nmap scans).",
       ],
     },
     {
       title: "Web Developer (Internship)",
       meta: "Enveng Group | Feb – May 2025",
       bullets: [
-        "Developed a modular, accessible Django app for tracking obligations and compliance.",
-        "Used Docker and VS Code dev container for consistent development.",
-        "Implemented features for documentation, user roles, and workflow management.",
+        "Contributed Django backend features to a compliance app: user roles, documentation and workflows.",
+        "Developed in Docker and VS Code dev containers within a shared team codebase.",
       ],
     },
     {
       title: "Help Desk Technician (Internship)",
       meta: "Murdoch University IT Service Desk | Aug – Nov 2024",
       bullets: [
-        "Tier 1 support to students across hardware/software, networking, and system access.",
-        "Handled 41 support interactions over eight shifts, 68% solo, mostly software access, printing and Wi-Fi.",
-        "Built a small app to digitise the desk's client records and feedback forms.",
+        "Tier 1 support for students: software access, printing, Wi-Fi and accounts.",
+        "Handled 41 support interactions over eight shifts, 68% independently.",
+        "Built a small web app (TypeScript, Cloudflare D1) to digitise the desk's client records and feedback forms.",
       ],
     },
   ] satisfies ResumeEntry[],
 
-  certificates: [
-    { name: "Microsoft SC-900", detail: "Security, Compliance, and Identity Fundamentals" },
-  ],
+  projects: [
+    {
+      title: "Window Layout",
+      url: "github.com/JaredStanbrook/win-remember-me",
+      meta: "Personal project | 2026",
+      bullets: [
+        "Python tool (pywin32, PySide6) to save and restore window layouts, apps and Edge tabs; installs offline.",
+      ],
+    },
+    {
+      title: "Frugal",
+      url: "github.com/JaredStanbrook/frug-template",
+      meta: "Personal project | 2026",
+      bullets: [
+        "Cloudflare Workers platform with passkey, TOTP and password sign-in, lockout, RBAC and an audit log.",
+        "Runs five live sites, including a local booking system; AI-assisted build under my design and review.",
+      ],
+    },
+    {
+      title: "Sheoak Tree Smart Monitor",
+      url: "github.com/JaredStanbrook/sheoak-tree",
+      meta: "Personal project",
+      bullets: [
+        "Raspberry Pi dashboard (Flask) streaming sensor events, with presence detection over ARP, mDNS and SNMP.",
+      ],
+    },
+  ] satisfies ResumeEntry[],
 
   education: [
     {
@@ -138,39 +193,13 @@ export const resume: ResumeData = {
       labelled: [{ label: "Major", value: "Cyber Security & Forensics" }],
       dashed: ["Member: Murdoch IT Society | Programming Club"],
     },
-    { title: "Mazenod College", suffix: ", Class of 2019" },
   ] satisfies EducationEntry[],
 
-  projects: [
-    {
-      title: "Zipr: Shared Desktop Shortcuts",
-      meta: "Personal project | 2026",
-      bullets: [
-        "Offline-first desktop client in Rust and Tauri that runs task shortcuts locally and syncs them for a team.",
-        "Go API over multi-tenant PostgreSQL with row-level security, OAuth2 sign-in and contract-tested routes.",
-      ],
-    },
-    {
-      title: "Sheoak Tree Smart Monitor",
-      meta: "Personal project",
-      bullets: [
-        "Raspberry Pi sensor dashboard with live streaming updates, built with Flask and SQLAlchemy.",
-        "Privacy-first presence detection on the local network using ARP, mDNS and SNMP.",
-      ],
-    },
-    {
-      title: "Frugal: Cloudflare Workers Platform",
-      meta: "Personal project | 2026",
-      bullets: [
-        "Reusable web platform with passkey, TOTP and password sign-in, account lockout and role-based access.",
-        "Runs five live sites, including a booking system for a local business; migrations and deploys run on every push.",
-      ],
-    },
-  ] satisfies ResumeEntry[],
-
-  references: "+ Available upon request",
+  certifications: [
+    { name: "Microsoft SC-900", detail: "Security, Compliance, and Identity Fundamentals" },
+  ],
 };
 
 /** A copy with the phone number after the email, for copies sent directly. */
 export const withPhone = (r: ResumeData, phone?: string): ResumeData =>
-  phone ? { ...r, contact: [r.contact[0], { text: phone }, ...r.contact.slice(1)] } : r;
+  phone ? { ...r, contact: [[...r.contact[0], { text: phone }], ...r.contact.slice(1)] } : r;

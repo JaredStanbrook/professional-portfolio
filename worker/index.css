@@ -7,7 +7,7 @@
    with ocean-ink text and a eucalyptus green for links and actions; by night
    the Indian Ocean after dark, the green lifting to a soft leaf. One extra
    colour, `signal` — the lime of a kangaroo paw — is only ever a fill behind
-   ink (the hero's cursor, text selection, the current section marker), never
+   ink (text selection, the current section marker, the contact underline), never
    text on the page background. Separation comes from tonal fills and space,
    not lines: borders are kept for inputs and a few chart axes. */
 
@@ -396,21 +396,17 @@
   }
 }
 
-/* The home page's name (worker/views/portfolio/Home.tsx). Each letter has
-   its own width (--w) and weight (--g), which the hero script moves towards
-   the pointer. On load the letters open from condensed to normal, one after
-   another: the page's single orchestrated moment. */
+/* The home page's name (worker/views/portfolio/Home.tsx). On load the
+   letters open from condensed to normal, one after another: the page's single
+   orchestrated moment, played once and skipped under reduced motion. */
 .hero-name {
   font-stretch: 100%;
   letter-spacing: -0.035em;
 }
 .hero-letter {
   display: inline-block;
-  font-stretch: var(--w, 100%);
-  font-weight: var(--g, 800);
-  transition:
-    font-stretch 0.35s ease-out,
-    font-weight 0.35s ease-out;
+  font-stretch: 100%;
+  font-weight: 800;
   animation: hero-open 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--k, 0) * 45ms) backwards;
 }
 @keyframes hero-open {
@@ -439,7 +435,6 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-letter {
     animation: none;
-    transition: none;
   }
   .contact-link {
     transition: none;

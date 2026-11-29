@@ -6,6 +6,7 @@ import type { AppEnv } from "../worker/types";
 import type { AppConfig } from "../worker/config/app.config";
 import type { AuthConfig } from "../worker/config/auth.config";
 import { createFakeDb, createMockData } from "./utils/fakeDb";
+import { highlights, person } from "../worker/views/portfolio/content";
 
 /**
  * Smoke tests: every route renders without throwing, signed out and signed in.
@@ -212,6 +213,24 @@ describe("UI pages load", () => {
     expect(html).toContain('href="/resume.pdf"');
     // A document, not a site page: no nav, no theme.
     expect(html).not.toContain("float-nav");
+  });
+
+  it("opens the portfolio with the role, the résumé and evidence that resolves", async () => {
+    const html = await (await get(createTestApp(null), "/")).text();
+    expect(html).toContain(person.headline.replace("&", "&amp;"));
+    expect(html).toContain('href="/resume.pdf"');
+    expect(html).toContain('href="/resume"'); // the nav's résumé item
+    expect(html).toContain("Read the case study");
+    // Every highlight that points into the page lands on something there.
+    for (const h of highlights.filter((h) => h.href.startsWith("#"))) {
+      expect(html).toContain(`id="${h.href.slice(1)}"`);
+    }
+  });
+
+  it("gives the résumé the same headline as the portfolio", async () => {
+    const html = await (await get(createTestApp(null), "/resume")).text();
+    expect(html).toContain(person.headline.replace("&", "&amp;"));
+    expect(html).toContain(person.email);
   });
 
   it("sends the old about page to the portfolio on the home page", async () => {
