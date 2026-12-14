@@ -39,8 +39,8 @@ const PostMetaLine: FC<{ post: BlogListItem } & Locale> = ({ post, locale, timeZ
   const created = formatPostDate(post.createdAt, locale, timeZone);
   const updated = formatPostDate(post.updatedAt, locale, timeZone);
   return (
-    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-      <span class="rounded-full bg-signal px-3 py-1 font-medium text-signal-foreground">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-base-content/70">
+      <span class="rounded-full bg-signal px-3 py-1 font-medium text-signal-content">
         {post.subject}
       </span>
       <span>{post.readTime} min read</span>
@@ -68,18 +68,18 @@ export const BlogIndexPage: FC<{ posts: BlogListItem[] } & Locale> = ({
   return (
     <div class="mx-auto max-w-6xl px-4 pb-10 pt-24 sm:px-6 sm:pt-28 lg:px-8">
       <h1 class="max-w-3xl text-[clamp(2.75rem,8vw,5.5rem)] leading-[0.95]">Writing</h1>
-      <p class="mt-6 max-w-xl text-xl leading-snug text-muted-foreground">
+      <p class="mt-6 max-w-xl text-xl leading-snug text-base-content/70">
         Labs, project write-ups and notes on what I'm learning in networking, security and the web.
       </p>
 
       {posts.length === 0 ? (
-        <p class="mt-16 text-muted-foreground">Nothing published yet.</p>
+        <p class="mt-16 text-base-content/70">Nothing published yet.</p>
       ) : (
         years.map((year) => (
           <section class="mt-16 grid gap-4 lg:grid-cols-12 lg:gap-8" aria-labelledby={`y${year}`}>
             <h2
               id={`y${year}`}
-              class="text-2xl tabular-nums text-muted-foreground lg:col-span-3 lg:pt-4"
+              class="text-2xl tabular-nums text-base-content/70 lg:col-span-3 lg:pt-4"
             >
               {year}
             </h2>
@@ -90,12 +90,12 @@ export const BlogIndexPage: FC<{ posts: BlogListItem[] } & Locale> = ({
                   <li>
                     <a
                       href={`/blog/${filenameToSlug(post.filename)}`}
-                      class="group -mx-4 block rounded-xl px-4 py-4 no-underline hover:bg-card"
+                      class="group -mx-4 block rounded-xl px-4 py-4 no-underline hover:bg-base-100"
                     >
-                      <span class="block text-2xl font-semibold leading-tight text-foreground [font-stretch:112%] group-hover:text-primary">
+                      <span class="block text-2xl font-semibold leading-tight text-base-content [font-stretch:112%] group-hover:text-primary">
                         {post.title}
                       </span>
-                      <span class="mt-2 block text-sm text-muted-foreground">
+                      <span class="mt-2 block text-sm text-base-content/70">
                         {post.subject}, {post.readTime} min read,{" "}
                         <time datetime={post.createdAt}>
                           {formatPostDate(post.createdAt, locale, timeZone)}
@@ -117,7 +117,7 @@ export const BlogIndexPage: FC<{ posts: BlogListItem[] } & Locale> = ({
 // ==========================================
 
 const quietButton =
-  "inline-flex h-11 items-center gap-2 rounded-full bg-muted px-5 text-sm font-medium text-foreground no-underline hover:bg-accent";
+  "inline-flex h-11 items-center gap-2 rounded-full bg-base-300 px-5 text-sm font-medium text-base-content no-underline hover:bg-base-content/10";
 
 const backLink = (
   <a href="/blog" class={quietButton}>
@@ -142,7 +142,7 @@ export const PostPage: FC<{ post: BlogListItem; html: string; canEdit: boolean }
       )}
     </div>
     <PostMetaLine post={post} locale={locale} timeZone={timeZone} />
-    <h1 class="mb-10 mt-6 text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02] text-foreground">
+    <h1 class="mb-10 mt-6 text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02] text-base-content">
       {post.title}
     </h1>
     <PostBody html={html} />
@@ -154,7 +154,7 @@ export const PostPage: FC<{ post: BlogListItem; html: string; canEdit: boolean }
  * so what the author sees is what gets published.
  */
 export const PostBody: FC<{ html: string }> = ({ html }) => (
-  <div class="prose prose-lg max-w-none prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-pre:rounded-xl prose-img:rounded-xl">
+  <div class="prose prose-lg max-w-none prose-code:rounded prose-code:bg-base-300 prose-code:px-1 prose-code:py-0.5 prose-pre:rounded-xl prose-img:rounded-xl">
     {raw(html)}
   </div>
 );
@@ -173,33 +173,33 @@ export const EditorListPage: FC<{ posts: BlogListItem[] } & Locale> = ({
       <h1 class="text-4xl">Posts</h1>
       <a
         href="/editor/new"
-        class="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/90"
+        class="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-content no-underline hover:bg-primary/90"
       >
         <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i> New post
       </a>
     </div>
     {posts.length === 0 ? (
-      <p class="rounded-2xl bg-card p-8 text-center text-muted-foreground">
+      <p class="rounded-2xl bg-base-100 p-8 text-center text-base-content/70">
         Nothing written yet. Start with a new post.
       </p>
     ) : (
-      <ul class="divide-y divide-background rounded-2xl bg-card text-card-foreground">
+      <ul class="divide-y divide-base-200 rounded-2xl bg-base-100 text-base-content">
         {posts.map((post) => (
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div class="min-w-0">
               <a
                 href={`/editor/${filenameToSlug(post.filename)}`}
-                class="font-medium text-foreground no-underline hover:text-primary"
+                class="font-medium text-base-content no-underline hover:text-primary"
               >
                 {post.title}
               </a>
-              <p class="text-sm text-muted-foreground">
+              <p class="text-sm text-base-content/70">
                 {post.subject}, {formatPostDate(post.createdAt, locale, timeZone)}
               </p>
             </div>
             <a
               href={`/blog/${filenameToSlug(post.filename)}`}
-              class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-accent-foreground"
+              class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-base-content/70 no-underline hover:bg-base-300 hover:text-base-content"
             >
               View
             </a>
@@ -211,7 +211,7 @@ export const EditorListPage: FC<{ posts: BlogListItem[] } & Locale> = ({
 );
 
 const inputClass =
-  "flex h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
+  "flex h-11 w-full rounded-lg border border-base-content/50 bg-base-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60";
 
 const Field: FC<{
   id: string;
@@ -226,9 +226,9 @@ const Field: FC<{
     </label>
     {children}
     {error ? (
-      <p class="text-sm text-destructive">{error}</p>
+      <p class="text-sm text-error">{error}</p>
     ) : (
-      hint && <p class="text-xs text-muted-foreground">{hint}</p>
+      hint && <p class="text-xs text-base-content/70">{hint}</p>
     )}
   </div>
 );
@@ -254,7 +254,7 @@ export const EditorPage: FC<{
     </div>
 
     {errors.form && (
-      <p class="mb-6 rounded-lg bg-destructive/15 px-4 py-3 text-sm font-medium text-destructive">
+      <p class="mb-6 rounded-lg bg-error/15 px-4 py-3 text-sm font-medium text-error">
         {errors.form}
       </p>
     )}
@@ -315,7 +315,7 @@ export const EditorPage: FC<{
             id="body"
             name="body"
             rows={22}
-            class="w-full rounded-lg border border-input bg-background p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            class="w-full rounded-lg border border-base-content/50 bg-base-200 p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             hx-post="/editor/preview"
             hx-trigger="input changed delay:400ms"
             hx-target="#preview"
@@ -328,7 +328,7 @@ export const EditorPage: FC<{
         <div class="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-content hover:bg-primary/90"
           >
             {isNew ? "Publish" : "Save changes"}
           </button>
@@ -336,10 +336,10 @@ export const EditorPage: FC<{
       </form>
 
       <section aria-labelledby="preview-heading" class="min-w-0">
-        <h2 id="preview-heading" class="mb-3 text-lg text-muted-foreground">
+        <h2 id="preview-heading" class="mb-3 text-lg text-base-content/70">
           Preview
         </h2>
-        <div id="preview" class="rounded-2xl bg-card p-6 text-card-foreground sm:p-8">
+        <div id="preview" class="rounded-2xl bg-base-100 p-6 text-base-content sm:p-8">
           <PostBody html={previewHtml} />
         </div>
       </section>
@@ -349,15 +349,15 @@ export const EditorPage: FC<{
       <form
         method="post"
         action={`/editor/${values.slug}/delete`}
-        class="mt-12 rounded-2xl bg-destructive/10 p-5"
+        class="mt-12 rounded-2xl bg-error/10 p-5"
         onsubmit="return confirm('Delete this post for good? This removes the file as well.')"
       >
-        <p class="mb-3 text-sm text-muted-foreground">
+        <p class="mb-3 text-sm text-base-content/70">
           Deleting removes the post and its file. It cannot be undone.
         </p>
         <button
           type="submit"
-          class="inline-flex h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-medium text-destructive hover:bg-destructive/15"
+          class="inline-flex h-11 items-center gap-2 rounded-full bg-base-200 px-5 text-sm font-medium text-error hover:bg-error/15"
         >
           <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i> Delete post
         </button>

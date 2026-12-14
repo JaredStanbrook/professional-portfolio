@@ -16,6 +16,11 @@
   "name": "professionalportfolio",
 
   "compatibility_date": "2025-01-01",
+  // nodejs_compat: the MCP handler (agents/mcp/server) keeps each request's
+  // OAuth identity in AsyncLocalStorage. global_fetch_strictly_public: the
+  // OAuth server fetches Client ID Metadata Documents from URLs a client
+  // names, and this keeps those fetches off this Worker's own zone.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "main": "worker/index.ts",
 
   "assets": {
@@ -94,6 +99,14 @@
       "binding": "KV",
       "id": "0fb3123f10344b61825a07a4e8f1053f",
     },
+    // MCP OAuth: clients, grants and tokens (worker/mcp/oauth.ts). The
+    // library reads this binding name. It shares the namespace above (its
+    // keys are prefixed), so a site has nothing extra to create; give it its
+    // own namespace if you want OAuth data separate.
+    {
+      "binding": "OAUTH_KV",
+      "id": "0fb3123f10344b61825a07a4e8f1053f",
+    },
   ],
 
   // CHANGE_ME — Dashboard: R2 -> Create bucket.
@@ -103,6 +116,19 @@
     {
       "binding": "R2",
       "bucket_name": "blog-r2",
+    },
+  ],
+
+  // Cloudflare Email Service: password reset and "confirm your email" links.
+  // Sends nothing until EMAIL_FROM (below) is set to an address on a domain
+  // onboarded under Compute -> Email Service -> Email Sending. Sending to
+  // anyone needs the Workers Paid plan; on Free, only to addresses verified
+  // under Email Routing. Locally, `wrangler dev` simulates it and prints the
+  // message. Delete this block and EMAIL_FROM if the site sends no email.
+  // See docs/deploy.md, "Email".
+  "send_email": [
+    {
+      "name": "EMAIL",
     },
   ],
 
@@ -136,6 +162,14 @@
     // An opened link lands on the first one.
     "ACCESS_GATE_PATHS": "",
 
+    // --- COOKIES ---
+    // The optional cookie categories this site uses, comma separated, from
+    // "functional,performance,targeting". Visitors get a banner to accept or
+    // reject them, and switches for each. List only what the site really
+    // sets (worker/config/cookies.config.ts lists every cookie). Empty: only
+    // strictly necessary cookies, which need no consent, and no banner.
+    "COOKIE_CATEGORIES": "functional,performance",
+
     // --- BRANDING ---
     // CHANGE_ME — how the site names itself in the title, nav and footer.
     "APP_NAME": "Jared Stanbrook",
@@ -152,8 +186,17 @@
     "APP_OG_IMAGE": "",
 
     // --- CORE AUTH ---
-    // Enabled methods: passkey, password, pin, totp, email, sms
-    "AUTH_METHODS": "password,passkey,totp",
+    // Two settings, kept apart. AUTH_METHODS: the ways to sign in on their
+    // own: password, passkey, email (an emailed code), sms (a code texted to
+    // a confirmed mobile; needs Twilio, below), pin.
+    "AUTH_METHODS": "password,passkey",
+    // AUTH_SECOND_FACTORS: extra security an account can turn on, asked after
+    // signing in: totp (authenticator app), sms (texted code; never with an
+    // sms sign-in), security_key (a FIDO2 key). Empty offers none.
+    "AUTH_SECOND_FACTORS": "totp,sms,security_key",
+    // Days a ticked "don't ask again on this device" skips that step. "0"
+    // turns trusted devices off. Changing a password forgets them all.
+    "TRUSTED_DEVICE_DAYS": "30",
 
     // Milliseconds.
     "SESSION_DURATION": "86400000",
@@ -172,6 +215,9 @@
     // access. See docs/deploy.md.
     "MAX_FAILED_LOGIN_ATTEMPTS": "5",
     "LOCKOUT_DURATION": "900000",
+    // "true": a signed-in user must confirm their email (the link sent at
+    // sign-up) before any guarded page opens. Needs email set up (EMAIL_FROM),
+    // or nobody, the first admin included, gets past /verify-email.
     "REQUIRE_EMAIL_VERIFICATION": "false",
     "REQUIRE_PHONE_VERIFICATION": "false",
     // Comma-separated allowlist. Empty means open registration.
@@ -184,11 +230,35 @@
     // can ever register. Leave "false" for sites with open sign-up.
     "SINGLE_ACCOUNT": "false",
 
+    // Guest accounts: "true" lets your own code (a booking or checkout form)
+    // call `auth.createGuest()` to sign someone in with just a name and a
+    // mobile number, no email. They come back through a private link you send
+    // them (`guestLink()`), and can turn the guest into a full account at
+    // /register. Ignored with SINGLE_ACCOUNT or REQUIRE_EMAIL_VERIFICATION on.
+    "GUESTS_ENABLED": "false",
+
     // First-run admin, so you never need a terminal to get one. Register
     // normally with this exact email and that account becomes an admin — but
     // ONLY while no admin exists yet, so it disarms itself the moment it
     // works. Safe to leave set; tidier to clear afterwards.
     "BOOTSTRAP_ADMIN_EMAIL": "jared@stanbrook.me",
+
+    // --- EMAIL ---
+    // CHANGE_ME — the From address for password resets and email
+    // confirmation, e.g. "noreply@example.com", on a domain onboarded to
+    // Email Service. The display name is APP_NAME. Empty: no email is sent,
+    // and "Forgot password?" is not offered.
+    "EMAIL_FROM": "",
+
+    // Texts through Twilio: sign-in codes ("sms" in AUTH_METHODS), confirming
+    // a mobile on the profile, and guests' links and codes. Sends nothing until
+    // all three are set: these two, and the TWILIO_AUTH_TOKEN secret
+    // (`wrangler secret put TWILIO_AUTH_TOKEN`). TWILIO_FROM is a Twilio
+    // number in +E.164 form. SMS_COUNTRY_CODE is the dial code for numbers
+    // typed with a leading 0 ("61" makes 0412… +61412…). See docs/texting.md.
+    "TWILIO_ACCOUNT_SID": "",
+    "TWILIO_FROM": "",
+    "SMS_COUNTRY_CODE": "",
 
     // --- ROLES & PERMISSIONS ---
     // CHANGE_ME — model your own resources here. Convention:
@@ -212,6 +282,11 @@
     "RP_NAME": "Jared Stanbrook",
     "RP_ID": "jared.stanbrook.me",
     "ORIGIN": "https://jared.stanbrook.me",
+
+    // --- MCP ---
+    // CHANGE_ME — the MCP endpoint's canonical URL: ORIGIN plus /mcp. OAuth
+    // access tokens are bound to it (RFC 8707), so it must match exactly.
+    "MCP_SERVER_URL": "https://jared.stanbrook.me/mcp",
 
     // --- PASSWORD CONFIG ---
     // These are enforced on registration, password change and reset. They used

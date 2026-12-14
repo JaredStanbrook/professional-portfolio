@@ -7,16 +7,25 @@ import { ProfilePage } from "./views/pages/Profile";
 import type { SafeUser } from "./schema/auth.schema.ts";
 
 import { apiAuth } from "./routes/api/auth";
+import { analyticsApi } from "./routes/api/analytics";
 import { webAuth } from "./routes/web/auth";
 import { logsRoute } from "./routes/admin/logs";
+import { analyticsAdminRoute } from "./routes/admin/analytics";
 import { accessAdminRoute } from "./routes/admin/access.tsx";
 import { resumesAdminRoute } from "./routes/admin/resumes";
 import { accessRoute } from "./routes/access.tsx";
+import { guestRoute } from "./routes/guest.tsx";
+import { textFlowsAvailable } from "./services/sms.service";
+import { emailFlowsAvailable } from "./services/email.service";
+import { cookiesRoute } from "./routes/cookies";
 import { accessGate } from "./middleware/access-gate.middleware.ts";
 import { blogRoute, editorRoute } from "./routes/blog.tsx";
 import { pagesRoute } from "./routes/pages.tsx";
 import { seoRoute } from "./routes/seo";
 import devRouter from "./routes/dev.tsx";
+import { authorizeRoutes, mcpProtocolRoutes } from "./mcp/routes.tsx";
+import { listConnectedApps } from "./mcp/oauth";
+import { kits } from "./kits";
 
 import type { AppEnv } from "./types";
 
@@ -28,6 +37,7 @@ import type { AppEnv } from "./types";
 const admin = new Hono<AppEnv>();
 admin.use("*", requireRole("admin"));
 admin.route("/logs", logsRoute);
+admin.route("/analytics", analyticsAdminRoute);
 admin.route("/access", accessAdminRoute);
 admin.route("/resumes", resumesAdminRoute);
 
@@ -41,6 +51,10 @@ const app = new Hono<AppEnv>()
   // Database inspector. Dev-only — see routes/dev.tsx.
   .route("/dev", devRouter)
 
+  // MCP: /mcp, OAuth discovery, registration and tokens. Machine endpoints,
+  // so before the renderer and the access gate. See worker/mcp/.
+  .route("/", mcpProtocolRoutes)
+
   // Global renderer (wraps SSR responses in Layout).
   .use("*", globalRenderer)
 
@@ -52,7 +66,13 @@ const app = new Hono<AppEnv>()
   // Invitation links (/a/:token) and the page the gate sends everyone else to.
   .route("/", accessRoute)
 
+  // The cookie policy, and where the banner saves a visitor's choice.
+  .route("/", cookiesRoute)
+
   .route("/admin", admin)
+
+  // MCP sign-in and consent (two factors required). See worker/mcp/routes.tsx.
+  .route("/", authorizeRoutes)
 
   // Public pages: the blog (home is its post list), about, the tools.
   .route("/", blogRoute)
@@ -61,28 +81,53 @@ const app = new Hono<AppEnv>()
   // Login, register, logout.
   .route("/", webAuth)
 
+  // Guests' links back in, and guest to account (GUESTS_ENABLED; 404 when off).
+  .route("/m", guestRoute)
+
   // Writing posts. Signed-in only; per-post rights checked in the router.
   .route("/editor", editorRoute)
 
+  // Installed starter kits (kits/index.ts), each under its own prefix. Behind
+  // the renderer and the access gate like any page; paths a kit lists as
+  // `public` are opened by the gate itself. See worker/kits.ts.
+  .route("/", kits.router)
+
   // Any signed-in user can view their own profile.
-  .get("/profile", requireUser, (c) => {
+  .get("/profile", requireUser, async (c) => {
     const { auth } = c.var;
 
     // requireUser guarantees auth.user exists.
+    const user = auth.user as SafeUser;
     const props = {
-      user: auth.user as SafeUser,
+      user,
       config: c.var.authConfig,
+      apps: await listConnectedApps(c.env, user.id),
+      signIn: await auth.signInMethods(user.id),
+      texting: textFlowsAvailable(c.env),
+      emailing: emailFlowsAvailable(c.env),
+      securityKeys: await auth.securityKeys(user.id),
+      trustedDevices: await auth.trustedDevices(user.id),
     };
     return c.render(<ProfilePage {...props} />, {
       title: "Profile",
     });
   })
 
+  // Example sites built from examples/components (examples/README.md), under
+  // `npm run dev` only. A build sets import.meta.env.DEV to false, so the
+  // import is never reached and the examples stay out of the worker.
+  .get("/examples/:site?", async (c) => {
+    if (!import.meta.env.DEV) return c.notFound();
+    const { renderExample } = await import("../examples/routes");
+    return renderExample(c);
+  })
+
   // ==========================================
   // 3. JSON API
   // ==========================================
   .basePath("/api")
-  .route("/auth", apiAuth);
+  .route("/auth", apiAuth)
+  .route("/analytics", analyticsApi);
 
 export type AppType = typeof app;
 export default app;

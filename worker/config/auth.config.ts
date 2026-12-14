@@ -6,11 +6,27 @@
  */
 
 import { DEFAULT_PBKDF2_ITERATIONS, MAX_PBKDF2_ITERATIONS } from "../lib/crypto";
+import { textFlowsAvailable } from "../services/sms.service";
 
 export type AuthMethod = "passkey" | "password" | "pin" | "totp" | "email" | "sms";
 
+/** Extra security after signing in: an authenticator app, a texted code, a security key. */
+export type SecondFactor = "totp" | "sms" | "security_key";
+
+/** The ways to sign in on their own (AUTH_METHODS). */
+export const PRIMARY_METHODS = ["password", "passkey", "email", "sms", "pin"] as const;
+
 export interface AuthConfig {
+  /**
+   * The ways to sign in (AUTH_METHODS), plus "totp" when the authenticator
+   * app is offered as extra security, so `isMethodEnabled("totp")` still says
+   * whether it is on.
+   */
   methods: Set<AuthMethod>;
+  /** Extra security an account can turn on (AUTH_SECOND_FACTORS). */
+  secondFactors: Set<SecondFactor>;
+  /** Days a ticked "trust this device" skips the second step; 0 turns it off. */
+  trustedDeviceDays: number;
   session: {
     duration: number; // milliseconds
     renewalThreshold: number; // milliseconds before expiry to auto-renew
@@ -28,6 +44,12 @@ export interface AuthConfig {
      * that there is no way to register. See `Auth.isRegistrationOpen`.
      */
     singleAccount?: boolean;
+    /**
+     * GUESTS_ENABLED: people may use the site without an account, as a guest
+     * (a name and a mobile number, no email). Off by default. See
+     * `services/guest.service.ts`.
+     */
+    guests?: boolean;
     jwtSecret: string;
     jwtExpiry: number;
     /** PBKDF2 rounds for new password hashes — see DEFAULT_PBKDF2_ITERATIONS. */
@@ -71,8 +93,25 @@ export interface AuthConfig {
  */
 export function parseAuthConfig(env: any): AuthConfig {
   // Parse AUTH_METHODS (comma-separated: "passkey,password,totp")
-  const methodsEnv = env.AUTH_METHODS;
-  const methods = new Set(methodsEnv.split(",").map((m: string) => m.trim()) as AuthMethod[]);
+  const list = (v: string | undefined) =>
+    (v ?? "")
+      .split(",")
+      .map((m: string) => m.trim())
+      .filter(Boolean);
+  const methods = new Set(list(env.AUTH_METHODS) as AuthMethod[]);
+  // AUTH_SECOND_FACTORS is newer than AUTH_METHODS, where "totp" used to sit.
+  // A site that never set it keeps the authenticator app it had.
+  const secondFactors = new Set(
+    (env.AUTH_SECOND_FACTORS === undefined
+      ? methods.has("totp")
+        ? ["totp"]
+        : []
+      : list(env.AUTH_SECOND_FACTORS)
+    ).filter((f): f is SecondFactor => ["totp", "sms", "security_key"].includes(f)),
+  );
+  if (methods.has("totp")) secondFactors.add("totp");
+  if (secondFactors.has("totp")) methods.add("totp");
+  const trustedDays = parseInt(env.TRUSTED_DEVICE_DAYS ?? "30");
   const allowedEmailsEnv = env.ALLOWED_EMAILS || "";
   const allowedEmails = allowedEmailsEnv
     .split(",")
@@ -123,6 +162,8 @@ export function parseAuthConfig(env: any): AuthConfig {
   // Build final configuration object
   const config: AuthConfig = {
     methods,
+    secondFactors,
+    trustedDeviceDays: Number.isFinite(trustedDays) && trustedDays > 0 ? trustedDays : 0,
     session: {
       duration: sessionDuration,
       renewalThreshold: sessionRenewalThreshold,
@@ -135,6 +176,7 @@ export function parseAuthConfig(env: any): AuthConfig {
       requirePhoneVerification,
       allowedEmails,
       singleAccount: env.SINGLE_ACCOUNT === "true",
+      guests: env.GUESTS_ENABLED === "true",
       // No fallback on purpose. A default here signs real sessions with a
       // value published in this template's source; `requireSecrets` stops the
       // app before an empty one can be used.
@@ -259,12 +301,25 @@ export function validateAuthConfig(env: any): { valid: boolean; errors: string[]
     errors.push("TOTP_ISSUER must be set when TOTP is enabled");
   }
 
-  if (config.methods.has("email") && !env.SMTP_HOST) {
-    errors.push("SMTP configuration required when email auth is enabled");
+  const emailConfigured = Boolean(env.EMAIL && env.EMAIL_FROM);
+  if (config.methods.has("email") && !emailConfigured) {
+    errors.push("Email auth needs the EMAIL send_email binding and EMAIL_FROM.");
   }
 
-  if (config.methods.has("sms") && !env.SMS_PROVIDER_API_KEY) {
-    errors.push("SMS provider configuration required when SMS auth is enabled");
+  // Every guarded page waits for a confirmed address, and the address can
+  // only be confirmed by a link that cannot be sent: nobody gets in.
+  if (config.security.requireEmailVerification && !emailConfigured) {
+    errors.push(
+      "REQUIRE_EMAIL_VERIFICATION is on but no email can be sent: add the EMAIL send_email " +
+        "binding and set EMAIL_FROM (docs/deploy.md, Email), or nobody can confirm their address.",
+    );
+  }
+
+  if (config.methods.has("sms") && !textFlowsAvailable(env)) {
+    errors.push(
+      "SMS sign-in needs Twilio: set TWILIO_ACCOUNT_SID, TWILIO_FROM and the " +
+        "TWILIO_AUTH_TOKEN secret (docs/texting.md).",
+    );
   }
 
   // RBAC Validation

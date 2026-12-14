@@ -3,12 +3,15 @@
 The whole cycle — template to live site — without a terminal.
 
 You do three things in the **Cloudflare dashboard** (create resources, paste a
-secret, connect the repo). Claude does everything else in the repo. Cloudflare
-builds and deploys on every push from then on.
+secret, connect the repo). Your coding agent does everything else in the repo.
+Cloudflare builds and deploys on every push from then on. "Without a
+terminal" needs an agent that runs in the cloud and pushes to GitHub for you
+(Claude Code on the web, OpenAI Codex cloud, the GitHub Copilot coding agent,
+…); a local harness such as OpenCode works the same way from your computer.
 
 ```
-  Cloudflare dashboard              Claude Code                Cloudflare
-  ────────────────────              ───────────                ──────────
+  Cloudflare dashboard              Coding agent               Cloudflare
+  ────────────────────              ────────────               ──────────
   1. Create D1 + KV        ──ids──▶  2. Configure repo
                                         + push       ──────▶   4. Build
   3. Connect repo,                                             5. Migrate
@@ -39,7 +42,7 @@ Name it anything. Copy the **Namespace ID** — 32 hex characters.
 
 ---
 
-## Step 2 — Tell Claude (Claude Code)
+## Step 2 — Tell your coding agent
 
 Paste the ids into the chat. Something like:
 
@@ -51,7 +54,7 @@ Paste the ids into the chat. Something like:
 > admin email `me@example.com`.
 > No R2.
 
-Claude runs the configure script, which rewrites `wrangler.jsonc`:
+The agent runs the configure script, which rewrites `wrangler.jsonc`:
 
 ```bash
 npm run configure -- \
@@ -62,7 +65,7 @@ npm run configure -- \
 ```
 
 It validates the ids, fills every placeholder, reports anything still unset,
-and refuses a `--domain` that was pasted as a URL. Then Claude commits and
+and refuses a `--domain` that was pasted as a URL. Then the agent commits and
 pushes.
 
 **No domain yet?** Say so. The routes block is removed and the site publishes
@@ -79,7 +82,7 @@ one value that does not live in the repo.
 **Workers & Pages → your Worker → Settings → Variables and Secrets → Add**
 → type **Secret**, name `JWT_SECRET`.
 
-For the value, ask Claude to generate one, or use any long random string —
+For the value, ask the agent to generate one, or use any long random string —
 40+ characters from a password manager is fine.
 
 > Anyone holding this can mint a session for any user. Changing it later logs
@@ -155,9 +158,69 @@ Passwords and TOTP are unaffected.
 
 ---
 
+## Step 7 — Email (optional, needed for password reset)
+
+"Forgot password?" and "confirm your email" work by emailing a link. The site
+sends through **Cloudflare Email Service** via the `EMAIL` binding already in
+`wrangler.jsonc`. Until you finish this step nothing is sent, the sign-in page
+does not offer "Forgot password?", and new accounts stay unconfirmed.
+
+1. **Compute → Email Service → Email Sending → Onboard Domain.** Pick the
+   site's domain. It must use Cloudflare DNS. Cloudflare adds the SPF, DKIM,
+   DMARC and bounce records itself, usually within 15 minutes.
+2. Set `EMAIL_FROM` in `wrangler.jsonc` to an address on that domain, e.g.
+   `"noreply@my-site.example.com"`, and push. Emails show `APP_NAME` as the
+   sender's name.
+3. Sending to anyone needs the **Workers Paid** plan. On Free, Email Service
+   only delivers to addresses verified under Email Routing → Destination
+   Addresses, which is enough to test with your own inbox.
+4. Test it: sign up with an address you can read, or use "Forgot password?".
+   A send that fails is logged with its reason (`E_SENDER_DOMAIN_NOT_AVAILABLE`,
+   `E_RECIPIENT_PLAN_RESTRICTED`, ...) in the Worker's logs, never shown to the
+   visitor.
+
+Then, if every account must confirm its address before using the site, set
+`REQUIRE_EMAIL_VERIFICATION` to `"true"`. Not before: with no email, nobody
+can confirm, and every guarded page sends them to `/verify-email` for good.
+
+A site that will never send email can delete the `send_email` block and
+`EMAIL_FROM`.
+
+---
+
+## Add a starter kit
+
+A starter kit (a CRM, bookings, …) comes as a file named like
+`frug-kit-crm-1.0.0.zip`. To use one as it comes, with no changes:
+
+1. On your phone, download the zip from where you bought it.
+2. Open your site's repo on **github.com in the browser** (the GitHub app
+   cannot upload files) → **Add file → Upload files** → pick the zip →
+   **Commit changes** to your main branch.
+3. Open the **Actions** tab. **Install starter kit** checks the kit suits your
+   site, installs it, deletes the zip and pushes. Its summary page lists any
+   settings the kit needs (the kit's README says where each goes: non-secret
+   ones in `wrangler.jsonc`, secrets in **Variables and Secrets**).
+4. Cloudflare builds and deploys that push, creating the kit's tables. Open
+   the kit's page (`/crm`, `/booking`, …) on the live site.
+
+If the action fails, nothing changes on the site and the zip stays in the
+repo; the run's log says why (a kit made for another template version is the
+usual one: ask your agent to run `npm run template -- upgrade`). Delete the
+zip, or fix the cause and run the action again (**Run workflow**).
+
+With a cloud coding agent instead, upload the zip the same way and say
+"install the starter kit I uploaded"; it runs `npm run kit add` and pushes.
+
+Setting up a new site just to run a kit? Say so to the agent in Step 2
+("configure it as it comes, with the CRM kit"): it skips the brief and the
+design work, and leaves the template's own pages as they are.
+
+---
+
 ## Done
 
-Every push to the connected branch now builds, migrates and deploys. Ask Claude
+Every push to the connected branch now builds, migrates and deploys. Ask the agent
 for changes, let it push, watch the build.
 
 ---
@@ -166,23 +229,25 @@ for changes, let it push, watch the build.
 
 ## The three kinds of configuration
 
-| Kind        | Lives in                  | In git         | Read as            | Use for                               |
-| ----------- | ------------------------- | -------------- | ------------------ | ------------------------------------- |
-| **Binding** | `wrangler.jsonc`          | Yes (ids only) | `c.env.DB`         | D1, KV, R2, rate limiter, assets      |
-| **Var**     | `wrangler.jsonc` `"vars"` | Yes            | `c.env.APP_NAME`   | Non-sensitive settings                |
-| **Secret**  | Dashboard → Secrets       | **No**         | `c.env.JWT_SECRET` | Anything that grants access if leaked |
+| Kind        | Lives in                  | In git         | Read as            | Use for                                 |
+| ----------- | ------------------------- | -------------- | ------------------ | --------------------------------------- |
+| **Binding** | `wrangler.jsonc`          | Yes (ids only) | `c.env.DB`         | D1, KV, R2, email, rate limiter, assets |
+| **Var**     | `wrangler.jsonc` `"vars"` | Yes            | `c.env.APP_NAME`   | Non-sensitive settings                  |
+| **Secret**  | Dashboard → Secrets       | **No**         | `c.env.JWT_SECRET` | Anything that grants access if leaked   |
 
 ## Vars that must match reality
 
 Most vars are safe defaults. These break things quietly:
 
-| Var                | Must be                             | Symptom when wrong                                                                                                           |
-| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `RP_ID`            | Bare hostname, no scheme or port    | Passkeys fail with an opaque browser error                                                                                   |
-| `ORIGIN`           | Full origin with `https://`         | Passkeys fail; CSRF rejects your own forms                                                                                   |
-| `JWT_EXPIRY`       | **Seconds** (`86400` = 24h)         | A millisecond value (`86400000`) gives a ~2.7 **year** session                                                               |
-| `SESSION_DURATION` | **Milliseconds** (`86400000` = 24h) | A seconds value (`86400`) expires every session ~86s after sign-in. `validateAuthConfig` now refuses anything under a minute |
-| `ROLES_DEFAULT`    | A role listed in `ROLES_AVAILABLE`  | Registration throws at runtime                                                                                               |
+| Var                | Must be                                | Symptom when wrong                                                                                                           |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `RP_ID`            | Bare hostname, no scheme or port       | Passkeys fail with an opaque browser error                                                                                   |
+| `ORIGIN`           | Full origin with `https://`            | Passkeys fail; CSRF rejects your own forms                                                                                   |
+| `JWT_EXPIRY`       | **Seconds** (`86400` = 24h)            | A millisecond value (`86400000`) gives a ~2.7 **year** session                                                               |
+| `SESSION_DURATION` | **Milliseconds** (`86400000` = 24h)    | A seconds value (`86400`) expires every session ~86s after sign-in. `validateAuthConfig` now refuses anything under a minute |
+| `ROLES_DEFAULT`    | A role listed in `ROLES_AVAILABLE`     | Registration throws at runtime                                                                                               |
+| `ORIGIN`           | The address people use                 | Emailed reset and confirmation links point at it, so a wrong one sends people somewhere else                                 |
+| `EMAIL_FROM`       | On a domain onboarded to Email Service | Nothing is sent; the reason is in the Worker's logs                                                                          |
 
 `SESSION_DURATION` and `LOCKOUT_DURATION` are milliseconds; `JWT_EXPIRY` is
 seconds. Nothing can validate a plausible-looking number, so check it by hand.
@@ -198,12 +263,12 @@ Read the build log in **Settings → Builds** first; it names the failing step.
 | `database_id` invalid                                                    | The id in `wrangler.jsonc` does not match the dashboard                                                                                                                                                                 |
 | Passkey registration fails, everything else works                        | `RP_ID` / `ORIGIN` mismatch (Step 6)                                                                                                                                                                                    |
 | Build cannot find `worker-configuration.d.ts`                            | Should not happen — `npm run build` regenerates it via `wrangler types`                                                                                                                                                 |
-| `npm ci` fails with `Missing: <pkg> from lock file`                      | `package-lock.json` was regenerated with a plain `npm install`, which drops optional binaries for other platforms. Ask Claude to rerun `npm install --package-lock-only` and push                                       |
+| `npm ci` fails with `Missing: <pkg> from lock file`                      | `package-lock.json` was regenerated with a plain `npm install`, which drops optional binaries for other platforms. Ask the agent to rerun `npm install --package-lock-only` and push                                    |
 | Pages load but sign-up fails with "The database has not been set up yet" | The migrate step never ran. Check the Deploy command is `npm run deploy`, not the default `npx wrangler deploy`, then redeploy. Or apply the schema by hand — see the manual migration fallback below                   |
 
 **Manual migration fallback.** If the migrate step ever fails, you can apply
 the schema by hand with no CLI: open **D1 → your database → Console**, paste
-the contents of `drizzle/0000_init.sql`, and run it. Ask Claude for the exact
+the contents of `drizzle/0000_init.sql`, and run it. Ask the agent for the exact
 SQL for any later migration.
 
 ## Rolling back
@@ -226,6 +291,11 @@ npm run dev                        # http://localhost:3000
 For local dev, `RP_ID` must be `localhost` and `ORIGIN` `http://localhost:3000`
 — `.dev.vars` overrides `wrangler.jsonc`, so set them there rather than
 editing the deployed config.
+
+Emails are not sent locally. With `EMAIL_FROM` empty (the default) each one is
+printed in the terminal running `npm run dev`, link included, so a reset or
+confirmation can be followed by copying it. Add `"remote": true` to the
+`send_email` binding to send real mail from a local run.
 
 `npm run create-admin:local -- --email you@example.com --generate` creates an
 admin directly, as an alternative to the bootstrap flow.

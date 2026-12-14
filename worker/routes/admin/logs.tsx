@@ -29,72 +29,107 @@ logsRoute.get("/", async (c) => {
     }
   };
 
+  // "login_failed" -> "Login failed".
+  const sentence = (event: string) => {
+    const words = event.replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+
+  const rows = logs.map(({ log, user }) => ({
+    createdAt: log.createdAt,
+    badge: (
+      <span class="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-content">
+        {sentence(log.event)}
+      </span>
+    ),
+    // The name when there is one; the email shows on its own line only then.
+    who: user?.displayName || user?.email || log.userId || "System",
+    email: user?.displayName ? user.email : null,
+    method: log.method || "—",
+    ip: log.ipAddress || "—",
+    metadata: log.metadata ? formatMetadata(log.metadata) : "",
+  }));
+
   return htmxResponse(
     c,
-    "System Logs",
-    <div class="max-w-5xl mx-auto space-y-8 p-4 py-8 animate-in fade-in duration-500">
+    "System logs",
+    <div class="mx-auto max-w-6xl space-y-8 px-4 py-10">
       <div class="space-y-2">
-        <h2 class="text-3xl font-bold tracking-tight">System Logs</h2>
-        <p class="text-muted-foreground">
+        <h1 class="text-4xl">System logs</h1>
+        <p class="text-base-content/70">
           Authentication audit trail from <code>auth_logs</code>.
         </p>
       </div>
 
-      <div class="rounded-2xl border bg-card shadow-sm overflow-hidden">
-        <div class="relative w-full overflow-auto">
-          <table class="w-full caption-bottom text-sm">
-            <thead class="[&_tr]:border-b bg-muted/40">
-              <tr class="border-b transition-colors text-left">
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">Created</th>
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">Event</th>
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">User</th>
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">Method</th>
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">IP</th>
-                <th class="h-12 px-4 align-middle font-medium text-muted-foreground">Metadata</th>
-              </tr>
-            </thead>
-            <tbody class="[&_tr:last-child]:border-0 bg-card">
-              {logs.length === 0 ? (
+      {logs.length === 0 ? (
+        <p class="rounded-lg border bg-base-100 p-12 text-center text-base-content/70">
+          No auth logs found.
+        </p>
+      ) : (
+        <>
+          {/* Phone: one block per event. Six columns do not fit 390px, and a
+              table that scrolls sideways hides most of itself. */}
+          <ul class="divide-y rounded-lg border bg-base-100 md:hidden">
+            {rows.map((row) => (
+              <li class="space-y-2 p-4">
+                <div class="flex items-center justify-between gap-3">
+                  {row.badge}
+                  <span class="text-sm text-base-content/70">{row.createdAt}</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate font-medium">{row.who}</p>
+                  {row.email ? (
+                    <p class="truncate text-sm text-base-content/70">{row.email}</p>
+                  ) : null}
+                </div>
+                <p class="text-sm text-base-content/70">
+                  {row.method} · {row.ip}
+                </p>
+                {row.metadata ? (
+                  <pre class="overflow-auto rounded-md bg-base-300 p-3 text-xs whitespace-pre-wrap break-words text-base-content/70">
+                    {row.metadata}
+                  </pre>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+
+          <div class="hidden overflow-auto rounded-lg border bg-base-100 shadow-sm md:block">
+            <table class="w-full text-sm">
+              <thead class="border-b bg-base-300/40 text-left">
                 <tr>
-                  <td colSpan={6} class="p-12 text-center text-muted-foreground">
-                    No auth logs found.
-                  </td>
+                  {["Created", "Event", "User", "Method", "IP", "Metadata"].map((name) => (
+                    <th class="h-12 px-4 align-middle font-medium text-base-content/70">{name}</th>
+                  ))}
                 </tr>
-              ) : (
-                logs.map(({ log, user }) => (
+              </thead>
+              <tbody class="[&_tr:last-child]:border-0">
+                {rows.map((row) => (
                   <tr class="border-b align-top">
-                    <td class="p-4 whitespace-nowrap text-sm text-muted-foreground">
-                      {log.createdAt}
-                    </td>
+                    <td class="p-4 whitespace-nowrap text-base-content/70">{row.createdAt}</td>
+                    <td class="p-4">{row.badge}</td>
                     <td class="p-4">
-                      <span class="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs font-medium uppercase tracking-wide">
-                        {log.event}
-                      </span>
+                      <p class="font-medium">{row.who}</p>
+                      {row.email ? <p class="text-xs text-base-content/70">{row.email}</p> : null}
                     </td>
+                    <td class="p-4 text-base-content/70">{row.method}</td>
+                    <td class="p-4 text-base-content/70">{row.ip}</td>
                     <td class="p-4">
-                      <div class="flex flex-col">
-                        <span class="font-medium">
-                          {user?.displayName || user?.email || log.userId || "System"}
-                        </span>
-                        {user?.email ? (
-                          <span class="text-xs text-muted-foreground">{user.email}</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td class="p-4 text-sm text-muted-foreground">{log.method || "—"}</td>
-                    <td class="p-4 text-sm text-muted-foreground">{log.ipAddress || "—"}</td>
-                    <td class="p-4">
-                      <pre class="max-w-md overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/30 p-3 text-xs text-muted-foreground">
-                        {formatMetadata(log.metadata)}
-                      </pre>
+                      {row.metadata ? (
+                        <pre class="max-w-md overflow-auto rounded-md bg-base-300 p-3 text-xs whitespace-pre-wrap break-words text-base-content/70">
+                          {row.metadata}
+                        </pre>
+                      ) : (
+                        <span class="text-base-content/70">—</span>
+                      )}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>,
   );
 });

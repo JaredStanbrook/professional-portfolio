@@ -35,6 +35,8 @@ export const users = sqliteTable("users", {
   pin: text("pin"),
   totpSecret: text("totp_secret"),
   totpEnabled: integer("totp_enabled", { mode: "boolean" }).default(false),
+  /** A texted code as the second step after signing in (needs a confirmed mobile). */
+  sms2faEnabled: integer("sms_2fa_enabled", { mode: "boolean" }).default(false),
 
   // Account management (SQLite uses integer 0/1 for booleans)
   isActive: integer("is_active", { mode: "boolean" }).default(true).notNull(),
@@ -69,6 +71,11 @@ export const credentials = sqliteTable("credentials", {
   counter: integer("counter").notNull(),
   deviceName: text("device_name"),
   transports: text("transports", { mode: "json" }).$type<string[]>(),
+  /**
+   * "passkey" signs in on its own; "security_key" is only ever a second step
+   * after another way of signing in (Profile, Additional security).
+   */
+  kind: text("kind").$type<"passkey" | "security_key">().notNull().default("passkey"),
   createdAt: text("created_at")
     .default(sql`(current_timestamp)`)
     .notNull(),
@@ -105,6 +112,8 @@ export const verificationCodes = sqliteTable("verification_codes", {
   type: text("type").notNull(), // 'email', 'sms', 'totp'
   expiresAt: text("expires_at").notNull(),
   verified: integer("verified", { mode: "boolean" }).default(false),
+  /** Wrong guesses at a texted code; the code is dropped at CODE_TRIES. */
+  attempts: integer("attempts").notNull().default(0),
   createdAt: text("created_at")
     .notNull()
     .default(sql`(current_timestamp)`),
@@ -181,11 +190,37 @@ export const loginUserSchema = z.object({
   pin: z.string().min(4).max(10).optional(),
   totpCode: z.string().min(6).max(6).optional(),
 });
-export const registerUserSchema = insertUserSchema.extend({
-  password: z.string().min(8).optional(),
-  totpCode: z.string().min(6).max(6).optional(),
+/**
+ * The name every sign-up form asks for, the same way: optional, trimmed, and
+ * empty taken as not given.
+ */
+export const displayNameField = z
+  .string()
+  .trim()
+  .max(50, "A name is at most 50 characters")
+  .optional()
+  .nullable()
+  .transform((v) => v || undefined);
 
-  role: z.string().optional(),
+/**
+ * A role chosen at sign-up. Forms send null when the site offers only one
+ * role and so shows no picker; that means the default, not an error.
+ */
+const roleField = z
+  .string()
+  .nullish()
+  .transform((v) => v || undefined);
+
+/** Only what a sign-up may set. Everything else on a user is the server's. */
+export const registerUserSchema = z.object({
+  email: z.email("That email address does not look right"),
+  username: z.string().trim().min(1).max(50).optional(),
+  displayName: displayNameField,
+  phoneNumber: z.string().trim().max(20).optional(),
+  password: z.string().min(8).optional(),
+  pin: z.string().min(4).max(10).optional(),
+  totpCode: z.string().min(6).max(6).optional(),
+  role: roleField,
 });
 export const safeUserSchema = selectUserSchema.extend({
   roles: z.array(z.string()),
@@ -223,13 +258,15 @@ export const changePinRequestSchema = z.object({
 // 🔐 PassKey
 // ==========================================
 export const registerPasskeyOptionsSchema = z.object({
-  email: z.email(),
+  email: z.email("That email address does not look right"),
+  displayName: displayNameField,
 });
 
 // Strictly typed Registration Response
 export const registerPasskeyVerifySchema = z.object({
-  email: z.email(),
-  role: z.string().optional(),
+  email: z.email("That email address does not look right"),
+  displayName: displayNameField,
+  role: roleField,
   challengeId: z.string().min(1),
   response: z.object({
     id: base64UrlString,

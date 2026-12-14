@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { api, getErrorMessage, redirectWithToast } from "../lib/utils";
+import { api, getErrorMessage, nextPath, redirectWithToast } from "../lib/utils";
 import { startRegistration } from "@simplewebauthn/browser";
 
 @customElement("auth-register")
@@ -115,7 +115,9 @@ export class AuthRegister extends LitElement {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
     const confirmPassword = formData.get("confirmPassword") as string;
-    const role = formData.get("role") as string;
+    // No picker when the site offers one role: then the server's default.
+    const role = (formData.get("role") as string | null) || undefined;
+    const displayName = ((formData.get("displayName") as string | null) ?? "").trim() || undefined;
 
     // Validation
     if (!email || !password || !confirmPassword) {
@@ -138,17 +140,35 @@ export class AuthRegister extends LitElement {
 
     try {
       const response = await api.auth.register.$post({
-        json: { email, password, role },
+        json: { email, password, role, displayName },
       });
 
       if (!response.ok) throw new Error(await getErrorMessage(response));
 
-      redirectWithToast("/", "Account created successfully!", "Redirecting...", "success");
+      await this.afterSignUp(response, "Account created successfully!", "Redirecting...");
     } catch (error: any) {
       this.showError(error.message);
     } finally {
       this.isSubmitting = false;
       this.enableSubmitButton(form);
+    }
+  }
+
+  /**
+   * Where a new account goes next. With REQUIRE_EMAIL_VERIFICATION on, every
+   * guarded page would only send it to /verify-email, so go there directly
+   * and say why.
+   */
+  private async afterSignUp(
+    response: { json(): Promise<unknown> },
+    message: string,
+    description: string,
+  ) {
+    const { requiresVerification } = (await response.json()) as { requiresVerification?: boolean };
+    if (requiresVerification) {
+      redirectWithToast("/verify-email", message, "Confirm your email to carry on.", "success");
+    } else {
+      redirectWithToast(nextPath(), message, description, "success");
     }
   }
 
@@ -162,7 +182,9 @@ export class AuthRegister extends LitElement {
     const email = formData.get("email") as string;
     const pin = formData.get("pin") as string;
     const confirmPin = formData.get("confirmPin") as string;
-    const role = formData.get("role") as string;
+    // No picker when the site offers one role: then the server's default.
+    const role = (formData.get("role") as string | null) || undefined;
+    const displayName = ((formData.get("displayName") as string | null) ?? "").trim() || undefined;
 
     // Validation
     if (!email || !pin || !confirmPin) {
@@ -185,12 +207,12 @@ export class AuthRegister extends LitElement {
 
     try {
       const response = await api.auth.register.$post({
-        json: { email, pin, role },
+        json: { email, pin, role, displayName },
       });
 
       if (!response.ok) throw new Error(await getErrorMessage(response));
 
-      redirectWithToast("/", "Account created successfully!", "Redirecting...", "success");
+      await this.afterSignUp(response, "Account created successfully!", "Redirecting...");
     } catch (error: any) {
       this.showError(error.message);
     } finally {
@@ -207,11 +229,12 @@ export class AuthRegister extends LitElement {
     const formData = new FormData(form);
 
     const email = formData.get("email") as string;
-    const name = formData.get("name") as string;
-    const role = formData.get("role") as string;
+    // No picker when the site offers one role: then the server's default.
+    const role = (formData.get("role") as string | null) || undefined;
+    const displayName = ((formData.get("displayName") as string | null) ?? "").trim() || undefined;
 
-    if (!email || !name) {
-      this.showError("Email and name are required");
+    if (!email) {
+      this.showError("Your email address is needed");
       return;
     }
 
@@ -220,7 +243,9 @@ export class AuthRegister extends LitElement {
 
     try {
       // 1. Get Options
-      const optRes = await api.auth.passkey.register.options.$post({ json: { email } });
+      const optRes = await api.auth.passkey.register.options.$post({
+        json: { email, displayName },
+      });
       if (optRes.status === 409) throw new Error("Email already registered.");
       if (!optRes.ok) throw new Error(await getErrorMessage(optRes));
 
@@ -231,14 +256,17 @@ export class AuthRegister extends LitElement {
 
       // 3. Verify
       const verRes = await api.auth.passkey.register.verify.$post({
-        json: { email, role, response: attResp, challengeId: options.challengeId },
+        json: { email, displayName, role, response: attResp, challengeId: options.challengeId },
       });
 
       if (!verRes.ok) throw new Error(await getErrorMessage(verRes));
-      redirectWithToast("/", "Passkey registered successfully!", "Congrats!", "success");
+      await this.afterSignUp(verRes, "Passkey registered successfully!", "Congrats!");
     } catch (error: any) {
       if (error.name === "NotAllowedError") {
-        this.showError("Passkey registration was cancelled");
+        // The browser says the same for cancelled, timed out and refused.
+        this.showError("No passkey was created. Try again, or sign up another way.");
+      } else if (error.name === "InvalidStateError") {
+        this.showError("This device already has a passkey for this site. Sign in instead.");
       } else {
         this.showError(error.message);
       }

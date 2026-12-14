@@ -1,17 +1,27 @@
 import path from "path";
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import devServer from "@hono/vite-dev-server";
 import adapter from "@hono/vite-dev-server/cloudflare";
 import build from "@hono/vite-build/node";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // 1. UPDATE ALIASES: Ensure Vite knows about @components
-  const aliases = {
+  const aliases: Record<string, string> = {
     "@server": path.resolve(__dirname, "./worker"),
     "@components": path.resolve(__dirname, "./worker/components"), // Add this
     "@views": path.resolve(__dirname, "./worker/views"),
   };
+  // The dev server and Vitest run the worker in Node, where the runtime's
+  // `cloudflare:workers` module does not exist; the OAuth library imports it.
+  // Deploys are bundled by Wrangler, which provides the real one.
+  if (command === "serve") {
+    aliases["cloudflare:workers"] = path.resolve(
+      __dirname,
+      "./worker/mcp/cloudflare-workers.node.ts",
+    );
+  }
 
   // ------------------------------
   // CLIENT BUILD
@@ -51,7 +61,17 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: "dist/server",
       emptyOutDir: true,
+      // Runtime modules the Workers runtime provides.
+      rollupOptions: { external: [/^cloudflare:/] },
     },
+    // Bundled rather than left to Node, so the `cloudflare:workers` alias
+    // above reaches its import: in the dev server (ssr) and in Vitest (test).
+    ssr: { noExternal: ["@cloudflare/workers-oauth-provider"] },
+    test: { server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } } },
+    // :3000, which ORIGIN, RP_ID, .dev.vars.example and `npm run shots`
+    // assume. Vite's own default (5173) left passkeys and emailed links
+    // pointing at a port nothing served.
+    server: { port: 3000, strictPort: true },
     plugins: [
       build({
         entry: "worker/index.ts",
@@ -62,6 +82,10 @@ export default defineConfig(({ mode }) => {
         // 3. EXCLUDE: Ensure Hono ignores your client-side source files
         exclude: [
           /^\/@.+$/,
+          // Stage 1 design sandbox (the `design` skill): Vite serves _sandbox/*.html
+          // and its Tailwind CSS itself, at /_sandbox/, under `npm run dev`
+          // only. Neither build has it as an input, so it never ships.
+          /^\/_sandbox(\/.*)?$/,
           /^\/node_modules\/.*/,
           /^\/static\/.*/,
           /^\/favicon\.ico$/,

@@ -1,4 +1,5 @@
 import type { FC } from "hono/jsx";
+import { withNext } from "@server/lib/next-path";
 import {
   AUTH_BUTTON,
   AUTH_INPUT,
@@ -18,10 +19,12 @@ export interface RegisterProps {
   defaultRole: string;
   csrfToken?: string;
   passwordPolicy?: PasswordPolicy;
+  /** Where to return after registering; carried to the sign-in link too. */
+  next?: string;
 }
 
 export const Register: FC<RegisterProps> = (props) => {
-  const { methods, roles, defaultRole, csrfToken, passwordPolicy } = props;
+  const { methods, roles, defaultRole, csrfToken, passwordPolicy, next = "/" } = props;
   const minLength = passwordPolicy?.minLength ?? 8;
   const policyHint = describePasswordPolicy(passwordPolicy);
 
@@ -42,19 +45,22 @@ export const Register: FC<RegisterProps> = (props) => {
     <div class="max-w-7xl px-4 mx-auto pt-14">
       <div class="container grow flex flex-col items-center justify-center py-12">
         <auth-register
-          class="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[400px] p-8 rounded-2xl bg-card text-card-foreground"
+          class="mx-auto flex w-full flex-col justify-center gap-6 sm:w-[400px] p-8 rounded-2xl bg-base-100 text-base-content"
           default-tab={defaultTab}
           csrf-token={csrfToken || ""}
           min-password-length={minLength}
           hx-disable="true"
         >
-          <AuthHeading title="Create Account" sub="Get started with our platform" />
+          <AuthHeading title="Create an account" sub="It takes a minute." />
 
           <AuthError id="register-error" />
 
           {/* Tab triggers */}
           {multipleAuthMethods && (
-            <div class={`grid w-full ${gridColsFor(tabCount)} rounded-lg bg-muted p-1`} slot="tabs">
+            <div
+              class={`grid w-full ${gridColsFor(tabCount)} rounded-lg border border-base-content/50 bg-base-100 p-1`}
+              slot="tabs"
+            >
               {hasPassword && (
                 <button type="button" data-tab="password" class={AUTH_TAB}>
                   Password
@@ -94,10 +100,10 @@ export const Register: FC<RegisterProps> = (props) => {
           {/* Password tab content */}
           {hasPassword && (
             <div data-content="password" class="space-y-4">
-              <form id="register-form" class="grid gap-4">
+              <form id="register-form" method="post" class="grid gap-4">
                 {csrfToken && <input type="hidden" name="_csrf" value={csrfToken} />}
 
-                <AuthField id="email" label="Email Address">
+                <AuthField id="email" label="Email">
                   <input
                     id="email"
                     name="email"
@@ -105,6 +111,17 @@ export const Register: FC<RegisterProps> = (props) => {
                     required
                     class={AUTH_INPUT}
                     placeholder="you@example.com"
+                  />
+                </AuthField>
+
+                <AuthField id="name" label="Your name (optional)">
+                  <input
+                    id="name"
+                    name="displayName"
+                    type="text"
+                    autocomplete="name"
+                    maxlength={50}
+                    class={AUTH_INPUT}
                   />
                 </AuthField>
 
@@ -120,13 +137,13 @@ export const Register: FC<RegisterProps> = (props) => {
                     placeholder="••••••••"
                   />
                   {policyHint ? (
-                    <p id="password-policy" class="text-xs text-muted-foreground">
+                    <p id="password-policy" class="text-xs text-base-content/70">
                       {policyHint}
                     </p>
                   ) : null}
                 </AuthField>
 
-                <AuthField id="confirmPassword" label="Confirm Password">
+                <AuthField id="confirmPassword" label="Confirm password">
                   <input
                     id="confirmPassword"
                     name="confirmPassword"
@@ -139,7 +156,7 @@ export const Register: FC<RegisterProps> = (props) => {
                 </AuthField>
 
                 <button type="submit" class={AUTH_BUTTON}>
-                  Create Account
+                  Create account
                 </button>
               </form>
             </div>
@@ -148,10 +165,10 @@ export const Register: FC<RegisterProps> = (props) => {
           {/* PIN tab content */}
           {hasPin && (
             <div data-content="pin" class="space-y-4 hidden">
-              <form id="pin-form" class="grid gap-4">
+              <form id="pin-form" method="post" class="grid gap-4">
                 {csrfToken && <input type="hidden" name="_csrf" value={csrfToken} />}
 
-                <AuthField id="pin-email" label="Email Address">
+                <AuthField id="pin-email" label="Email">
                   <input
                     id="pin-email"
                     name="email"
@@ -159,6 +176,17 @@ export const Register: FC<RegisterProps> = (props) => {
                     required
                     class={AUTH_INPUT}
                     placeholder="you@example.com"
+                  />
+                </AuthField>
+
+                <AuthField id="pin-name" label="Your name (optional)">
+                  <input
+                    id="pin-name"
+                    name="displayName"
+                    type="text"
+                    autocomplete="name"
+                    maxlength={50}
+                    class={AUTH_INPUT}
                   />
                 </AuthField>
 
@@ -191,7 +219,7 @@ export const Register: FC<RegisterProps> = (props) => {
                 </AuthField>
 
                 <button type="submit" class={AUTH_BUTTON}>
-                  Create Account
+                  Create account
                 </button>
               </form>
             </div>
@@ -204,10 +232,10 @@ export const Register: FC<RegisterProps> = (props) => {
                 Passkeys verify your identity using your fingerprint, face, or device PIN.
               </AuthNote>
 
-              <form id="passkey-form" class="grid gap-4">
+              <form id="passkey-form" method="post" class="grid gap-4">
                 {csrfToken && <input type="hidden" name="_csrf" value={csrfToken} />}
 
-                <AuthField id="pk-email" label="Email Address">
+                <AuthField id="pk-email" label="Email">
                   <input
                     id="pk-email"
                     name="email"
@@ -218,14 +246,14 @@ export const Register: FC<RegisterProps> = (props) => {
                   />
                 </AuthField>
 
-                <AuthField id="pk-name" label="Display Name">
+                <AuthField id="pk-name" label="Your name (optional)">
                   <input
                     id="pk-name"
-                    name="name"
+                    name="displayName"
                     type="text"
-                    required
+                    autocomplete="name"
+                    maxlength={50}
                     class={AUTH_INPUT}
-                    placeholder="Your Name"
                   />
                 </AuthField>
 
@@ -237,10 +265,13 @@ export const Register: FC<RegisterProps> = (props) => {
           )}
         </auth-register>
 
-        <p class="px-8 mt-6 text-center text-sm text-muted-foreground">
+        <p class="px-8 mt-6 text-center text-sm text-base-content/70">
           Already have an account?{" "}
-          <a href="/login" class="underline underline-offset-4 hover:text-primary font-medium">
-            Sign In
+          <a
+            href={withNext("/login", next)}
+            class="inline-flex min-h-11 items-center font-medium underline underline-offset-4 hover:text-primary"
+          >
+            Sign in
           </a>
         </p>
       </div>

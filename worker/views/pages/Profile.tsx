@@ -2,6 +2,8 @@ import type { FC } from "hono/jsx";
 import type { SafeUser } from "../../schema/auth.schema";
 import { type AuthConfig } from "@server/config/auth.config";
 import { StatusBadge } from "../lib/utils";
+import type { ConnectedApp } from "@server/mcp/oauth";
+import { button } from "../components/button";
 
 /**
  * Status swatches, in theme tokens rather than the raw Tailwind palette.
@@ -14,19 +16,49 @@ import { StatusBadge } from "../lib/utils";
  * `default`.
  */
 const styles: Record<string, string> = {
-  verified: "bg-success text-success-foreground border-transparent",
-  unverified: "bg-warning text-warning-foreground border-transparent",
-  admin: "bg-primary text-primary-foreground border-transparent",
-  user: "bg-secondary text-secondary-foreground border-transparent",
-  default: "bg-muted text-muted-foreground border-border",
+  verified: "bg-success text-success-content border-transparent",
+  unverified: "bg-warning text-warning-content border-transparent",
+  admin: "bg-primary text-primary-content border-transparent",
+  user: "bg-secondary text-secondary-content border-transparent",
+  default: "bg-base-300 text-base-content/70 border-base-content/12",
 };
 export interface ProfileProps {
   user: SafeUser;
   config: AuthConfig;
+  /** MCP clients holding a grant on this account. */
+  apps?: ConnectedApp[];
+  /**
+   * How this account signs in now (Auth.signInMethods). However it was made,
+   * it can add the other ways that are turned on: a passkey beside a
+   * password, a first password beside a passkey.
+   */
+  signIn?: { password: boolean; passkeys: number };
+  /** Texts can be sent here (Twilio, or local development): offer to confirm the mobile. */
+  texting?: boolean;
+  /** Email can be sent here: emailed sign-in codes work. */
+  emailing?: boolean;
+  /** Security keys for the second step (Auth.securityKeys). */
+  securityKeys?: { id: string; createdAt: string; lastUsedAt: string | null }[];
+  /** Devices that skip the second step (Auth.trustedDevices). */
+  trustedDevices?: {
+    id: string;
+    device: string;
+    browser: string;
+    os: string;
+    trustedUntil: string;
+    current: boolean;
+  }[];
 }
 
 export const ProfilePage: FC<ProfileProps> = (props) => {
   const methods = Array.from(props.config?.methods || []);
+  const factors = props.config?.secondFactors ?? new Set<string>();
+  const securityKeys = props.securityKeys ?? [];
+  const trustedDevices = props.trustedDevices ?? [];
+  // Without signIn (an older caller), assume a password and no passkeys: the
+  // page then offers what it always did.
+  const hasPassword = props.signIn?.password ?? true;
+  const passkeys = props.signIn?.passkeys ?? 0;
   // Helper for dates
   const formatDate = (dateString?: string) => {
     if (!dateString) return "Never";
@@ -39,243 +71,315 @@ export const ProfilePage: FC<ProfileProps> = (props) => {
     });
   };
 
+  // One account fact: its name above, its value below.
+  const Fact = ({ label, children }: { label: string; children: any }) => (
+    <div class="min-w-0 space-y-1">
+      <dt class="text-sm text-base-content/70">{label}</dt>
+      <dd class="min-w-0">{children}</dd>
+    </div>
+  );
+
+  // The home page's layout: each section's name on the left, its content on
+  // the right, a rule between sections.
+  const Row = ({ title, children }: { title: string; children: any }) => (
+    <section class="grid gap-x-10 gap-y-5 border-t py-8 md:grid-cols-[11rem_1fr] md:py-10">
+      <h2 class="text-xl font-semibold">{title}</h2>
+      <div class="min-w-0">{children}</div>
+    </section>
+  );
+
+  // One way of signing in or confirming: what it is on the left, its control
+  // (if any) on the right.
+  const Method = ({
+    title,
+    on,
+    children,
+  }: {
+    title: string;
+    on?: boolean | null;
+    children: any;
+  }) => {
+    const [about, control] = Array.isArray(children) ? children : [children];
+    return (
+      <div class="flex flex-col gap-4 py-6 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0 space-y-1">
+          <h3 class="flex items-center gap-2 font-semibold">
+            {title}
+            {on && StatusBadge("on", { on: styles.verified })}
+          </h3>
+          {about}
+        </div>
+        {control}
+      </div>
+    );
+  };
+
   // The nav is a floating corner button, so the page's own padding is all the
   // offset it needs.
   return (
-    <div class="max-w-5xl mx-auto space-y-8 p-4 py-8 animate-in fade-in duration-500">
-      <div class="space-y-4 animate-in fade-in duration-300">
-        <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-3xl font-bold tracking-tight">Profile Settings</h1>
-            <p class="text-muted-foreground">Manage your account settings and preferences.</p>
-          </div>
-        </div>
+    <div class="mx-auto max-w-6xl px-4 py-10">
+      <header class="space-y-2 pb-8">
+        <h1 class="text-4xl">Profile</h1>
+        <p class="text-base-content/70">
+          Your details, how you sign in, extra security, and leaving.
+        </p>
+      </header>
 
-        {/* 1. PERSONAL INFORMATION */}
-        <div class="rounded-2xl border bg-gradient-to-b from-card to-card/70 text-card-foreground p-6 shadow-sm md:p-8">
-          <div class="flex flex-col space-y-1.5 p-6">
-            <div class="flex items-center gap-2">
-              <i data-lucide="user" class="h-5 w-5 text-primary"></i>
-              <h3 class="font-semibold leading-none tracking-tight">Personal Information</h3>
-            </div>
-            <p class="text-sm text-muted-foreground">Basic identification details.</p>
-          </div>
-
-          {/* `[&>*]:min-w-0` is load-bearing. A grid item defaults to
-              `min-width: auto`, so it refuses to shrink below its content's
-              min-content width — and a 36-character user id or a long email
-              has no break opportunity at all. Without this the items stayed
-              full width and pushed the page into a horizontal scroll on a
-              phone, with `truncate` unable to do anything about it. */}
-          <div class="p-6 pt-0 grid gap-6 md:grid-cols-2 [&>*]:min-w-0">
-            <div class="space-y-1">
-              <label class="text-muted-foreground text-xs uppercase font-medium">User ID</label>
-              <div class="font-mono text-sm bg-muted p-2 rounded truncate select-all">
-                {props.user.id}
-              </div>
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-muted-foreground text-xs uppercase font-medium">
-                Email Address
-              </label>
+      <Row title="Details">
+        {/* `min-w-0` on each fact is load-bearing. A grid item defaults to
+            `min-width: auto`, so it refuses to shrink below its content's
+            min-content width — and a 36-character user id or a long email
+            has no break opportunity at all. Without it the items stayed full
+            width and pushed the page into a horizontal scroll on a phone,
+            with `truncate` unable to do anything about it. */}
+        <dl class="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          {props.user.email ? (
+            <Fact label="Email">
               <div class="flex min-w-0 items-center gap-2">
                 <span class="truncate">{props.user.email}</span>
                 {props.user.emailVerified
-                  ? StatusBadge("verified", styles, "badge-check")
-                  : StatusBadge("unverified", styles, "badge-x")}
+                  ? StatusBadge("verified", styles)
+                  : StatusBadge("unverified", styles)}
               </div>
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-muted-foreground text-xs uppercase font-medium">
-                Display Name
-              </label>
-              <div class="rounded-xl border bg-background/60 p-3">
-                <profile-editable-name value={props.user.displayName || ""}></profile-editable-name>
-              </div>
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-muted-foreground text-xs uppercase font-medium">
-                Account Roles
-              </label>
-              <div class="flex flex-wrap gap-2 mt-1">
-                {(Array.isArray(props.user.roles) ? props.user.roles : [props.user.roles]).map(
-                  (role: string) => (
-                    <div>{StatusBadge(role, styles)}</div>
-                  ),
-                )}
-              </div>
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-muted-foreground text-xs uppercase font-medium">Joined</label>
-              <div>{formatDate(props.user.createdAt)}</div>
-            </div>
-
-            <div class="space-y-1">
-              <label class="text-muted-foreground text-xs uppercase font-medium">Last Login</label>
-              <div>{props.user.lastLoginAt ? formatDate(props.user.lastLoginAt) : "Never"}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. SECURITY SETTINGS */}
-        <div class="rounded-2xl border bg-gradient-to-b from-card to-card/70 text-card-foreground p-6 shadow-sm md:p-8">
-          <div class="flex flex-col space-y-1.5 p-6">
-            <div class="flex items-center gap-2">
-              <svg
-                class="h-5 w-5 text-primary"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+              {!props.user.emailVerified && (
+                <a
+                  href="/verify-email"
+                  class="inline-flex min-h-11 items-center text-sm text-base-content/70 underline underline-offset-4 hover:text-primary"
+                >
+                  Confirm your email
+                </a>
+              )}
+            </Fact>
+          ) : (
+            // A guest (GUESTS_ENABLED): a name and a mobile, no email yet.
+            <Fact label="Account">
+              <p>Guest</p>
+              <a
+                href="/register"
+                class="inline-flex min-h-11 items-center text-sm text-base-content/70 underline underline-offset-4 hover:text-primary"
               >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
-              <h3 class="font-semibold leading-none tracking-tight">Security</h3>
-            </div>
-            <p class="text-sm text-muted-foreground">
-              Manage your password and authentication methods.
-            </p>
-          </div>
+                Create an account
+              </a>
+            </Fact>
+          )}
 
-          <div class="p-6 pt-0 space-y-4">
-            {/* TOTP Section (Example of static conditional rendering) */}
-            {methods.includes("totp") && (
-              <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg bg-card text-card-foreground shadow-sm">
-                <div class="flex items-center gap-4">
-                  <div
-                    class={`p-2.5 rounded-full ${
-                      props.user.totpEnabled ? "bg-primary/10" : "bg-muted"
-                    }`}
-                  >
-                    {props.user.totpEnabled ? (
-                      <svg
-                        class="h-5 w-5 text-primary"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                        <path d="m9 12 2 2 4-4" />
-                      </svg>
-                    ) : (
-                      <svg
-                        class="h-5 w-5 text-muted-foreground"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-                        <path d="M12 18h.01" />
-                      </svg>
-                    )}
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <h4 class="font-medium text-sm">Authenticator App</h4>
-                      {props.user.totpEnabled && (
-                        <span class="inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-semibold transition-colors border-transparent bg-primary/10 text-primary">
-                          Enabled
-                        </span>
-                      )}
-                    </div>
-                    <p class="text-sm text-muted-foreground mt-0.5">
-                      Use an app like Google Authenticator or Authy to generate verification codes.
-                    </p>
-                  </div>
+          <Fact label="Mobile">
+            <profile-editable-name
+              field="phoneNumber"
+              label="Mobile number"
+              value={props.user.phoneNumber || ""}
+            ></profile-editable-name>
+            {props.user.phoneNumber &&
+              (props.user.phoneVerified ? (
+                <div class="pt-1">{StatusBadge("verified", styles)}</div>
+              ) : props.texting ? (
+                <div class="space-y-2 pt-1">
+                  {StatusBadge("unverified", styles)}
+                  <profile-phone-verify></profile-phone-verify>
                 </div>
-                <div>
-                  <totp-setup-button
-                    enabled={props.user.totpEnabled ? true : undefined}
-                  ></totp-setup-button>
-                </div>
-              </div>
-            )}
-            {/*<profile-totp-card>isEnabled={props.user.totpEnabled ? true : undefined}></profile-totp-card>*/}
-            {/* Change Password */}
+              ) : null)}
+          </Fact>
+
+          <Fact label="Display name">
+            <profile-editable-name value={props.user.displayName || ""}></profile-editable-name>
+          </Fact>
+
+          <Fact label="Roles">
+            <div class="flex flex-wrap gap-2 pt-0.5">
+              {(Array.isArray(props.user.roles) ? props.user.roles : [props.user.roles]).map(
+                (role: string) => StatusBadge(role, styles),
+              )}
+            </div>
+          </Fact>
+
+          <Fact label="User ID">
+            <div class="truncate font-mono text-sm select-all">{props.user.id}</div>
+          </Fact>
+
+          <Fact label="Joined">{formatDate(props.user.createdAt)}</Fact>
+
+          <Fact label="Last sign-in">
+            {props.user.lastLoginAt ? formatDate(props.user.lastLoginAt) : "Never"}
+          </Fact>
+        </dl>
+      </Row>
+
+      {/* Two categories, kept apart: the ways to sign in, then what is asked
+          after. A guest has nothing to sign in with until they make an account. */}
+      {props.user.email && (
+        <Row title="Sign-in methods">
+          <div class="divide-y">
             {methods.includes("password") && (
-              <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg">
-                <div class="flex items-center gap-4">
-                  <div class="p-2 bg-muted rounded-full">
-                    <svg
-                      class="h-5 w-5"
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" />
-                      <circle cx="16.5" cy="7.5" r=".5" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h4 class="font-medium">Password</h4>
-                    <p class="text-sm text-muted-foreground">Update your account password</p>
-                  </div>
-                </div>
-                {/* Interactive Lit Component */}
-                <profile-password-modal></profile-password-modal>
-              </div>
+              <Method title="Password">
+                <p class="text-base-content/70">
+                  {hasPassword
+                    ? "Change the password you sign in with."
+                    : "None yet: you sign in another way. Set one to sign in with your email and a password."}
+                </p>
+                <profile-password-modal
+                  has-password={hasPassword ? true : undefined}
+                ></profile-password-modal>
+              </Method>
+            )}
+            {methods.includes("passkey") && (
+              <Method title="Passkeys">
+                <p class="text-base-content/70">
+                  {passkeys
+                    ? `${passkeys} saved. Add one for each device you use.`
+                    : "Sign in with your face, fingerprint or screen lock."}
+                </p>
+                <profile-passkey-button></profile-passkey-button>
+              </Method>
+            )}
+            {methods.includes("email") && props.emailing && (
+              <Method title="Email code">
+                <p class="text-base-content/70">
+                  Sign in with a code we email to {props.user.email}. Nothing to set up.
+                </p>
+              </Method>
+            )}
+            {methods.includes("sms") && props.texting && (
+              <Method title="Text message code">
+                <p class="text-base-content/70">
+                  {props.user.phoneVerified
+                    ? "Sign in with a code we text to your mobile."
+                    : "Confirm your mobile above to sign in with a texted code."}
+                </p>
+              </Method>
             )}
           </div>
-        </div>
+        </Row>
+      )}
 
-        {/* 3. DANGER ZONE */}
-        <div class="rounded-2xl border border-destructive/50 bg-destructive/5 text-card-foreground p-6 shadow-sm md:p-8">
-          <div class="flex flex-col space-y-1.5 p-6">
-            <div class="flex items-center gap-2 text-destructive">
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M3 6h18" />
-                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              </svg>
-              <h3 class="font-semibold leading-none tracking-tight">Danger Zone</h3>
-            </div>
-            <p class="text-sm text-muted-foreground">
-              Irreversible actions regarding your account.
-            </p>
-          </div>
-
-          <div class="p-6 pt-0">
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h4 class="font-medium">Delete Account</h4>
-                <p class="text-sm text-muted-foreground">
-                  Permanently remove your account and all data.
+      {props.user.email && factors.size > 0 && (
+        <Row title="Additional security">
+          <div class="divide-y">
+            {factors.has("totp") && (
+              <Method title="Authenticator app" on={props.user.totpEnabled}>
+                <p class="text-base-content/70">
+                  A six-digit code from an app like Google Authenticator or Authy, after you sign
+                  in.
                 </p>
-              </div>
-              {/* Interactive Lit Component */}
-              <profile-delete-modal></profile-delete-modal>
-            </div>
+                <totp-setup-button
+                  enabled={props.user.totpEnabled ? true : undefined}
+                ></totp-setup-button>
+              </Method>
+            )}
+            {factors.has("sms") && props.texting && (
+              <Method title="Text message codes" on={props.user.sms2faEnabled}>
+                <p class="text-base-content/70">
+                  {props.user.phoneVerified
+                    ? "A code texted to your mobile after you sign in."
+                    : "Confirm your mobile above to get a texted code after you sign in."}
+                </p>
+                {props.user.phoneVerified && (
+                  <profile-sms-2fa
+                    enabled={props.user.sms2faEnabled ? true : undefined}
+                  ></profile-sms-2fa>
+                )}
+              </Method>
+            )}
+            {factors.has("security_key") && (
+              <Method title="Security keys" on={securityKeys.length > 0}>
+                <div class="space-y-3">
+                  <p class="text-base-content/70">A USB or NFC key you touch after you sign in.</p>
+                  {securityKeys.length > 0 && (
+                    <ul class="space-y-2">
+                      {securityKeys.map((key, i) => (
+                        <li class="flex flex-wrap items-center justify-between gap-3">
+                          <span class="text-sm">
+                            Key {i + 1} · added {formatDate(key.createdAt)}
+                          </span>
+                          <profile-remove-button
+                            url={`/api/auth/security-keys/${key.id}`}
+                            confirm="Remove this security key?"
+                            done="Security key removed"
+                          ></profile-remove-button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <profile-passkey-button kind="security_key"></profile-passkey-button>
+              </Method>
+            )}
+            {trustedDevices.length > 0 && (
+              <Method title="Trusted devices">
+                <div class="space-y-3">
+                  <p class="text-base-content/70">
+                    These skip the extra step until the date shown.
+                  </p>
+                  <ul class="space-y-2">
+                    {trustedDevices.map((d) => (
+                      <li class="flex flex-wrap items-center justify-between gap-3">
+                        <span class="text-sm">
+                          {d.browser} on {d.os}
+                          {d.current ? " (this device)" : ""} · until {formatDate(d.trustedUntil)}
+                        </span>
+                        <profile-remove-button
+                          url={`/api/auth/devices/trusted/${d.id}`}
+                          label="Forget"
+                          done="Device forgotten"
+                        ></profile-remove-button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <profile-remove-button
+                  url="/api/auth/devices/trusted"
+                  label="Forget all"
+                  done="Devices forgotten"
+                ></profile-remove-button>
+              </Method>
+            )}
           </div>
+        </Row>
+      )}
+
+      <Row title="Connected apps">
+        {props.apps?.length ? (
+          <ul id="connected-apps" class="divide-y">
+            {props.apps.map((app) => (
+              <li
+                id={`app-${app.grantId}`}
+                class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div class="min-w-0 space-y-1">
+                  <h3 class="truncate font-semibold">{app.name}</h3>
+                  <p class="text-sm text-pretty text-base-content/70">
+                    {app.scopes.join(", ") || "No scopes"} · connected {formatDate(app.createdAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class={`${button("outline", "square")} shrink-0 self-start sm:self-auto`}
+                  hx-post={`/profile/apps/${app.grantId}/revoke`}
+                  hx-target={`#app-${app.grantId}`}
+                  hx-swap="outerHTML"
+                  hx-confirm={`Disconnect ${app.name}? It loses access at once.`}
+                >
+                  Disconnect
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="max-w-[60ch] text-base-content/70">
+            No apps are connected. An AI client you connect over MCP shows up here, and you can
+            disconnect it at any time.
+          </p>
+        )}
+      </Row>
+
+      <Row title="Delete account">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p class="max-w-[60ch] text-base-content/70">
+            Removes your account and everything in it. This cannot be undone.
+          </p>
+          {/* Interactive Lit Component */}
+          <profile-delete-modal></profile-delete-modal>
         </div>
-      </div>
+      </Row>
     </div>
   );
 };

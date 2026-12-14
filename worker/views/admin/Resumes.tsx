@@ -11,7 +11,7 @@ export const ResumeListPage: FC<{ variants: ResumeVariant[]; hasPhone: boolean }
   <div class="mx-auto max-w-3xl space-y-8 p-4 py-8">
     <div class="space-y-2">
       <h1 class="text-3xl font-bold tracking-tight">Résumés</h1>
-      <p class="text-muted-foreground">
+      <p class="text-base-content/70">
         One per kind of job. Open one, then use Download PDF and choose Save as PDF in the print
         dialog. These copies include your phone number; the public one at{" "}
         <a href="/resume" class="text-primary">
@@ -29,16 +29,16 @@ export const ResumeListPage: FC<{ variants: ResumeVariant[]; hasPhone: boolean }
 
     <ul class="space-y-4">
       {variants.map((v) => (
-        <li class="flex flex-col gap-4 rounded-lg border bg-card p-5 text-card-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <li class="flex flex-col gap-4 rounded-lg border bg-base-100 p-5 text-base-content shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div class="space-y-1">
             <h2 class="text-lg font-semibold">{v.label}</h2>
-            <p class="text-sm text-muted-foreground">{v.target}</p>
+            <p class="text-sm text-base-content/70">{v.target}</p>
           </div>
           <a
             href={`/admin/resumes/${v.slug}`}
             target="_blank"
             rel="noopener"
-            class="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-primary px-5 font-medium text-primary-foreground no-underline hover:bg-primary/90"
+            class="inline-flex h-11 shrink-0 items-center justify-center rounded-lg bg-primary px-5 font-medium text-primary-content no-underline hover:bg-primary/90"
           >
             Open
           </a>

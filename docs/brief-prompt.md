@@ -1,6 +1,6 @@
 # Writing the brief
 
-Claude builds a much better app when it knows the shape of the thing before it
+A coding agent builds a much better app when it knows the shape of the thing before it
 writes the first table. The database schema is the expensive part to change
 later — once real rows exist, every change is a migration.
 
@@ -12,9 +12,9 @@ Two ways to get one.
 
 ## Option A — have another assistant interview you
 
-Paste the prompt below into ChatGPT, Gemini, Claude.ai, or whatever you have
+Paste the prompt below into ChatGPT, Gemini, Claude, or whatever you have
 open. It will ask you questions, then produce a brief in the shape this
-template consumes. Paste the finished brief into Claude Code.
+template consumes. Paste the finished brief into your coding agent.
 
 This works well when you know what you want but not how to describe it in
 software terms.
@@ -50,25 +50,31 @@ software terms.
 >
 > 1. **Purpose** — what it does, in one sentence. Who it is for. What replaces
 >    it today.
-> 2. **Users and roles** — every kind of person with an account, and what each
+> 2. **The one thing** — the single most important content on the site: what
+>    a visitor came for (a shop's collection, a team's fixtures, a user's
+>    list of jobs). It is the first thing on the first page, with no heading,
+>    blurb and button in front of it. Make me pick one.
+> 3. **Users and roles** — every kind of person with an account, and what each
 >    may and may not do. Whether sign-up is open, invite-only, or admin-created.
-> 3. **Things** — the main objects the app stores. For each: what it is called,
+> 4. **Things** — the main objects the app stores. For each: what it is called,
 >    what information it holds, who owns it, and which other things it relates
 >    to. Push me until each object has a clear owner.
-> 4. **What people do** — the handful of actions that matter most, as short
+> 5. **What people do** — the handful of actions that matter most, as short
 >    sentences: "a coach adds a player to a squad", "a parent pays an invoice".
-> 5. **Where the operator sits** — am I only running this app, or am I also one
+> 6. **Where the operator sits** — am I only running this app, or am I also one
 >    of the people in it? If the app divides, totals, counts or ranks anything,
 >    ask me explicitly who is included, and name us: "split three ways between
 >    Ethan, Karys and Joel" and "split four ways between them and me" are
 >    different apps, and I am likely to say the first while meaning the second.
 >    Do not settle for "everyone" or "the participants" — list them.
-> 6. **Screens** — the pages, what each shows, and what a user does on each.
+> 7. **Screens** — the pages, what each shows, and what a user does on each.
 >    What the first screen after signing in should be.
-> 7. **Public vs private** — anything a signed-out visitor can see.
-> 8. **Files** — whether users upload anything, what kind, roughly how big.
-> 9. **Look and feel** — three adjectives, and any site whose feel I like.
-> 10. **Out of scope** — what this version deliberately does not do.
+> 8. **Public vs private** — anything a signed-out visitor can see.
+> 9. **Files** — whether users upload anything, what kind, roughly how big.
+> 10. **Look and feel** — three adjectives; one to three sites whose feel I
+>     like, with the URL and what specifically to take from each; and any
+>     brand that already exists (an old site, a logo, fixed colours).
+> 11. **Out of scope** — what this version deliberately does not do.
 >
 > When you have enough, output the brief under exactly these headings, and
 > nothing else:
@@ -76,6 +82,7 @@ software terms.
 > ```
 > # <App name>
 > ## Purpose
+> ## The one thing
 > ## Users and roles
 > ## Data model
 > ## Key actions
@@ -100,13 +107,14 @@ software terms.
 ## Option B — write it yourself
 
 Copy `docs/brief-template.md`, fill it in, and hand it over. Skip anything that
-does not apply; Claude will ask about gaps that matter.
+does not apply; the agent will ask about gaps that matter.
 
 ---
 
 ## Then
 
-Start a Claude Code session in your new repo and paste the brief with something
+Open your new repo in your coding agent (OpenCode, Claude Code, Codex, …;
+see `docs/agents.md`) and paste the brief with something
 like:
 
 > Here is the brief for the app I want to build on this template. Set the repo
@@ -114,9 +122,15 @@ like:
 >
 > <paste>
 
-Claude will read the brief, tell you which Cloudflare resources it needs, and
+The agent will read the brief, tell you which Cloudflare resources it needs, and
 ask you to create them in the dashboard and paste back the ids. From there it
 configures the repo and builds.
+
+It saves the brief as `design/brief.md` and writes `PRODUCT.md` from it: the
+design side of the brief (who it is for, what they do, the screens, the feel)
+and nothing about the database. The `design` skill builds the look from
+`PRODUCT.md`.
+You never write `PRODUCT.md` yourself; the brief stays the source.
 
 **What it will ask you for**, so you can have it ready:
 
@@ -141,6 +155,9 @@ configures the repo and builds.
   anything gets divided, totalled or counted, spell out who is counted — a
   bill "split between my three roommates" turned out to mean four ways, which
   was a schema change rather than a copy change.
+- **Name the one thing.** Every site has one piece of content people come
+  for. Naming it decides the first page: it opens on that content, not on a
+  heading, a sentence about the site and a button.
 - **Say what it does not do.** It stops scope drifting mid-build.
 - **Describe feel, not pixels.** "Calm, dense, spreadsheet-like" gives more to
   work with than a hex code, and the theme system handles colour.

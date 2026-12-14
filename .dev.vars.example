@@ -13,9 +13,11 @@ JWT_SECRET="replace-with-a-long-random-string"
 
 # --- Local-only auth overrides ---------------------------------------
 # WebAuthn requires RP_ID to match the hostname exactly, and ORIGIN to
-# match the full origin including port. `bun dev` serves on :3000.
+# match the full origin including port. `npm run dev` serves on :3000.
 RP_ID="localhost"
 ORIGIN="http://localhost:3000"
+# The MCP endpoint, ORIGIN + /mcp. Tokens are bound to it exactly.
+MCP_SERVER_URL="http://localhost:3000/mcp"
 
 # The access gate: "off", "session" or "link". See wrangler.jsonc.
 ACCESS_GATE="off"
@@ -28,10 +30,24 @@ REQUIRE_EMAIL_VERIFICATION="false"
 # Optional. The phone number on the admin résumés at /admin/resumes.
 # RESUME_PHONE="(+61) 400 000 000"
 
-# --- Optional providers ----------------------------------------------
-# Only needed if AUTH_METHODS includes "email" or "sms".
-# SMTP_HOST="smtp.example.com"
-# SMTP_PORT="587"
-# SMTP_USER=""
-# SMTP_PASS=""
-# SMS_PROVIDER_API_KEY=""
+# --- Email ------------------------------------------------------------
+# Leave EMAIL_FROM empty locally and reset / confirmation emails are printed
+# to the terminal, links included, instead of sent. Set it (an address on a
+# domain onboarded to Email Service) to go through the simulated binding;
+# add "remote": true to the send_email binding to send for real.
+EMAIL_FROM=""
+
+# --- Texts ------------------------------------------------------------
+# Leave Twilio unset locally and sign-in codes are printed to the terminal
+# instead of texted. To send for real, set TWILIO_ACCOUNT_SID and
+# TWILIO_FROM in wrangler.jsonc and the token here (a secret in production:
+# `npx wrangler secret put TWILIO_AUTH_TOKEN`).
+# TWILIO_AUTH_TOKEN=""
+
+# --- Design tools -------------------------------------------------------
+# `npm run shots -- <paths> --auth` signs in with these to screenshot pages
+# behind sign-in. Make the account with:
+#   npm run create-admin:local -- --email shots@example.test --password '…'
+# An account with a second factor cannot sign in this way.
+# SHOTS_EMAIL=""
+# SHOTS_PASSWORD=""

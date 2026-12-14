@@ -1,11 +1,16 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { api, toast } from "../lib/utils";
+import { startRegistration } from "@simplewebauthn/browser";
+import { api, getErrorMessage, redirectWithToast, toast, withReauth } from "../lib/utils";
 
-// --- 1. Editable Display Name ---
+// --- 1. Editable Display Name (and, with field="phoneNumber", the mobile) ---
 @customElement("profile-editable-name")
 export class ProfileEditableName extends LitElement {
   @property() value = "";
+  /** The profile field it edits: "displayName" (default) or "phoneNumber". */
+  @property() field: "displayName" | "phoneNumber" = "displayName";
+  /** The field's name, for the input's label. */
+  @property() label = "Display name";
   @state() private isEditing = false;
   @state() private isLoading = false;
   @state() private draftValue = "";
@@ -24,15 +29,22 @@ export class ProfileEditableName extends LitElement {
     this.isLoading = true;
 
     try {
-      const res = await api.auth.me.$patch({ json: { displayName: this.draftValue } });
+      const res = await withReauth(() =>
+        api.auth.me.$patch({ json: { [this.field]: this.draftValue.trim() } }),
+      );
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await getErrorMessage(res));
 
+      // A new number is unconfirmed: reload so the page offers to confirm it.
+      if (this.field === "phoneNumber") {
+        redirectWithToast("/profile", "Mobile number saved", "Confirm it with a texted code.");
+        return;
+      }
       this.value = this.draftValue;
       this.isEditing = false;
-      toast("Profile updated", "Display name changed successfully", "success");
-    } catch {
-      toast("Error", "Could not update profile", "error");
+      toast("Profile updated", `${this.label} changed`, "success");
+    } catch (error: any) {
+      toast("Could not update profile", error?.message || "Try again.", "error");
     } finally {
       this.isLoading = false;
     }
@@ -43,21 +55,23 @@ export class ProfileEditableName extends LitElement {
       return html`
         <div class="flex items-center gap-2 max-w-sm animate-in fade-in zoom-in-95">
           <input
-            type="text"
+            type=${this.field === "phoneNumber" ? "tel" : "text"}
+            autocomplete=${this.field === "phoneNumber" ? "tel" : "name"}
+            aria-label=${this.label}
             .value=${this.draftValue}
             @input=${(e: Event) => (this.draftValue = (e.target as HTMLInputElement).value)}
-            class="flex h-11 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            class="flex h-11 w-full rounded-lg border border-base-content/50 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           />
           <button
             @click=${this.save}
             ?disabled=${this.isLoading}
-            class="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
+            class="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-content shadow hover:bg-primary/90 disabled:opacity-50"
           >
             ${this.isLoading ? "..." : "Save"}
           </button>
           <button
             @click=${() => (this.isEditing = false)}
-            class="inline-flex h-11 items-center justify-center rounded-lg border border-input bg-background px-3 text-xs font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
+            class="inline-flex h-11 items-center justify-center rounded-lg border border-base-content/50 bg-base-200 px-3 text-xs font-medium shadow-sm hover:bg-base-300 hover:text-base-content"
           >
             Cancel
           </button>
@@ -70,7 +84,7 @@ export class ProfileEditableName extends LitElement {
         <span class="font-medium">${this.value || "Not set"}</span>
         <button
           @click=${this.startEdit}
-          class="inline-flex h-11 shrink-0 items-center rounded-lg border border-input bg-background px-3 text-xs font-medium hover:bg-accent hover:text-accent-foreground"
+          class="inline-flex h-11 shrink-0 items-center rounded-lg border border-base-content/50 bg-base-200 -my-2 px-3 text-sm font-medium hover:bg-base-300 hover:text-base-content"
         >
           Edit
         </button>
@@ -82,6 +96,8 @@ export class ProfileEditableName extends LitElement {
 // --- 2. Change Password Modal ---
 @customElement("profile-password-modal")
 export class ProfilePasswordModal extends LitElement {
+  /** Off for an account made with a passkey: then this sets a first password. */
+  @property({ type: Boolean, attribute: "has-password" }) hasPassword = false;
   @state() private isOpen = false;
   @state() private isLoading = false;
 
@@ -96,17 +112,25 @@ export class ProfilePasswordModal extends LitElement {
     const formData = new FormData(form);
 
     try {
-      const res = await api.auth["change-password"].$post({
-        json: Object.fromEntries(formData) as { currentPassword: string; newPassword: string },
-      });
+      const json = Object.fromEntries(formData) as { currentPassword: string; newPassword: string };
+      const res = this.hasPassword
+        ? await api.auth["change-password"].$post({ json })
+        : await withReauth(() =>
+            api.auth["set-password"].$post({ json: { newPassword: json.newPassword } }),
+          );
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await getErrorMessage(res));
 
+      if (!this.hasPassword) {
+        // The page now has a password to show: load it again, toast after.
+        redirectWithToast("/profile", "Password set", "You can sign in with it too now.");
+        return;
+      }
       this.isOpen = false;
       toast("Success", "Password updated successfully", "success");
       form.reset();
-    } catch {
-      toast("Error", "Failed to update password", "error");
+    } catch (error: any) {
+      toast("Error", error?.message || "Failed to update password", "error");
     } finally {
       this.isLoading = false;
     }
@@ -116,47 +140,58 @@ export class ProfilePasswordModal extends LitElement {
     return html`
       <button
         @click=${() => (this.isOpen = true)}
-        class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground h-11 px-4"
+        class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 hover:text-base-content h-11 px-4"
       >
-        Change Password
+        ${this.hasPassword ? "Change password" : "Set a password"}
       </button>
 
       ${
         this.isOpen
           ? html`
               <div
-                class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+                class="fixed inset-0 z-50 bg-base-200/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
               >
                 <div
-                  class="grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 slide-in-from-bottom-5 relative"
+                  class="grid w-full max-w-lg gap-4 border bg-base-200 p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 slide-in-from-bottom-5 relative"
                 >
                   <div class="flex flex-col space-y-1.5 text-center sm:text-left">
                     <h2 class="text-lg font-semibold leading-none tracking-tight">
-                      Change Password
+                      ${this.hasPassword ? "Change password" : "Set a password"}
                     </h2>
-                    <p class="text-sm text-muted-foreground">
-                      Enter your current password to set a new one.
+                    <p class="text-sm text-base-content/70">
+                      ${
+                        this.hasPassword
+                          ? "Enter your current password to set a new one."
+                          : "Then you can sign in with your email and this, as well as your passkey."
+                      }
                     </p>
                   </div>
 
                   <form @submit=${this.handleSubmit} class="grid gap-4 py-4">
+                    ${
+                      this.hasPassword
+                        ? html`<div class="grid gap-2">
+                            <label class="text-sm font-medium">Current password</label>
+                            <input
+                              name="currentPassword"
+                              type="password"
+                              autocomplete="current-password"
+                              required
+                              class="flex h-11 w-full rounded-lg border border-base-content/50 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                            />
+                          </div>`
+                        : nothing
+                    }
                     <div class="grid gap-2">
-                      <label class="text-sm font-medium">Current Password</label>
-                      <input
-                        name="currentPassword"
-                        type="password"
-                        required
-                        class="flex h-11 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      />
-                    </div>
-                    <div class="grid gap-2">
-                      <label class="text-sm font-medium">New Password</label>
+                      <label class="text-sm font-medium">
+                        ${this.hasPassword ? "New password" : "Password"}
+                      </label>
                       <input
                         name="newPassword"
                         type="password"
                         required
                         minlength="8"
-                        class="flex h-11 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        class="flex h-11 w-full rounded-lg border border-base-content/50 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       />
                     </div>
 
@@ -166,16 +201,22 @@ export class ProfilePasswordModal extends LitElement {
                       <button
                         type="button"
                         @click=${() => (this.isOpen = false)}
-                        class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent h-11 px-4"
+                        class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 h-11 px-4"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         ?disabled=${this.isLoading}
-                        class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-4 disabled:opacity-50"
+                        class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 h-11 px-4 disabled:opacity-50"
                       >
-                        ${this.isLoading ? "Updating..." : "Update Password"}
+                        ${
+                          this.isLoading
+                            ? "Saving..."
+                            : this.hasPassword
+                              ? "Update password"
+                              : "Set password"
+                        }
                       </button>
                     </div>
                   </form>
@@ -188,7 +229,221 @@ export class ProfilePasswordModal extends LitElement {
   }
 }
 
-// --- 3. Delete Account Modal ---
+// --- 3. Add a passkey, to an account made either way; with kind="security_key",
+// a security key for the second step instead ---
+@customElement("profile-passkey-button")
+export class ProfilePasskeyButton extends LitElement {
+  @property({ type: String }) kind: "passkey" | "security_key" = "passkey";
+  @state() private isLoading = false;
+
+  createRenderRoot() {
+    return this;
+  }
+
+  async add() {
+    const key = this.kind === "security_key";
+    const calls = key ? api.auth["security-keys"] : api.auth.passkey.add;
+    const noun = key ? "security key" : "passkey";
+    this.isLoading = true;
+    try {
+      const optRes = await withReauth(() => calls.options.$post());
+      if (!optRes.ok) throw new Error(await getErrorMessage(optRes));
+      const { challengeId, ...options } = (await optRes.json()) as any;
+
+      // The device makes it: face, fingerprint, screen lock or a touch of the key.
+      const response = await startRegistration({ optionsJSON: options });
+
+      const verRes = await calls.verify.$post({
+        json: { challengeId, response: response as any },
+      });
+      if (!verRes.ok) throw new Error(await getErrorMessage(verRes));
+      redirectWithToast(
+        "/profile",
+        key ? "Security key added" : "Passkey added",
+        key ? "You'll be asked for it after you sign in." : "Sign in with it next time.",
+      );
+    } catch (error: any) {
+      toast(
+        `No ${noun} added`,
+        error?.name === "NotAllowedError"
+          ? // The browser says the same for cancelled, timed out and refused.
+            "It was cancelled or timed out. Try again when you're ready."
+          : error?.name === "InvalidStateError"
+            ? `This ${noun} is already on your account.`
+            : error?.message || "Something went wrong. Try again.",
+        "error",
+      );
+      this.isLoading = false;
+    }
+  }
+
+  render() {
+    return html`<button
+      @click=${this.add}
+      ?disabled=${this.isLoading}
+      class="inline-flex shrink-0 items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 hover:text-base-content h-11 px-4 disabled:opacity-50"
+    >
+      ${
+        this.isLoading
+          ? "Waiting for your device..."
+          : this.kind === "security_key"
+            ? "Add a security key"
+            : "Add a passkey"
+      }
+    </button>`;
+  }
+}
+
+// --- 3b. Text-message codes as a second step: on or off ---
+@customElement("profile-sms-2fa")
+export class ProfileSms2fa extends LitElement {
+  @property({ type: Boolean }) enabled = false;
+  @state() private isLoading = false;
+
+  createRenderRoot() {
+    return this;
+  }
+
+  async toggle() {
+    this.isLoading = true;
+    try {
+      const res = await withReauth(() =>
+        api.auth["sms-2fa"].$post({ json: { enabled: !this.enabled } }),
+      );
+      if (!res.ok) throw new Error(await getErrorMessage(res));
+      redirectWithToast(
+        "/profile",
+        this.enabled ? "Text codes off" : "Text codes on",
+        this.enabled ? "We won't text you a code at sign-in." : "We'll text you a code at sign-in.",
+      );
+    } catch (error: any) {
+      toast("Not changed", error?.message || "Try again.", "error");
+      this.isLoading = false;
+    }
+  }
+
+  render() {
+    return html`<button
+      @click=${this.toggle}
+      ?disabled=${this.isLoading}
+      class="inline-flex shrink-0 items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 h-11 px-4 disabled:opacity-50"
+    >
+      ${this.enabled ? "Turn off" : "Turn on"}
+    </button>`;
+  }
+}
+
+// --- 3c. Remove one thing (a security key, a trusted device) by its API path ---
+@customElement("profile-remove-button")
+export class ProfileRemoveButton extends LitElement {
+  /** Same-origin API path answered by DELETE, e.g. /api/auth/security-keys/<id>. */
+  @property({ type: String }) url = "";
+  @property({ type: String }) label = "Remove";
+  @property({ type: String }) confirm = "";
+  @property({ type: String }) done = "Removed";
+  @state() private isLoading = false;
+
+  createRenderRoot() {
+    return this;
+  }
+
+  async run() {
+    if (this.confirm && !window.confirm(this.confirm)) return;
+    this.isLoading = true;
+    try {
+      const res = await withReauth(() =>
+        fetch(this.url, { method: "DELETE", credentials: "same-origin" }),
+      );
+      if (!res.ok) throw new Error(await getErrorMessage(res));
+      redirectWithToast("/profile", this.done, "");
+    } catch (error: any) {
+      toast("Not removed", error?.message || "Try again.", "error");
+      this.isLoading = false;
+    }
+  }
+
+  render() {
+    return html`<button
+      @click=${this.run}
+      ?disabled=${this.isLoading}
+      class="inline-flex shrink-0 items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 h-11 px-4 disabled:opacity-50"
+    >
+      ${this.label}
+    </button>`;
+  }
+}
+
+// --- 4. Confirm the mobile number with a texted code ---
+@customElement("profile-phone-verify")
+export class ProfilePhoneVerify extends LitElement {
+  @state() private sentTo = "";
+  @state() private code = "";
+  @state() private isLoading = false;
+
+  createRenderRoot() {
+    return this;
+  }
+
+  async send() {
+    this.isLoading = true;
+    try {
+      const res = await api.auth.phone.send.$post();
+      if (!res.ok) throw new Error(await getErrorMessage(res));
+      const { ending } = (await res.json()) as { ending: string };
+      this.sentTo = ending;
+    } catch (error: any) {
+      toast("No code sent", error?.message || "Try again.", "error");
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async verify(e: Event) {
+    e.preventDefault();
+    this.isLoading = true;
+    try {
+      const res = await api.auth.phone.verify.$post({ json: { code: this.code } });
+      if (!res.ok) throw new Error(await getErrorMessage(res));
+      redirectWithToast("/profile", "Mobile confirmed", "You can now sign in with a texted code.");
+    } catch (error: any) {
+      toast("Not confirmed", error?.message || "Try again.", "error");
+      this.isLoading = false;
+    }
+  }
+
+  render() {
+    const button =
+      "inline-flex h-11 shrink-0 items-center justify-center rounded-lg border border-base-content/50 bg-base-200 px-4 text-sm font-medium hover:bg-base-300 disabled:opacity-50";
+    if (!this.sentTo) {
+      return html`<button @click=${this.send} ?disabled=${this.isLoading} class=${button}>
+        ${this.isLoading ? "Sending..." : "Text me a code"}
+      </button>`;
+    }
+    return html`
+      <form @submit=${this.verify} class="flex max-w-sm flex-col gap-2">
+        <label for="phone-code" class="text-sm text-base-content/70">
+          The code we texted to the number ending ${this.sentTo}
+        </label>
+        <div class="flex items-center gap-2">
+          <input
+            id="phone-code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="\\d{6}"
+            maxlength="6"
+            required
+            .value=${this.code}
+            @input=${(e: Event) => (this.code = (e.target as HTMLInputElement).value)}
+            class="flex h-11 w-32 rounded-lg border border-base-content/50 bg-transparent px-3 font-mono tabular-nums tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          />
+          <button type="submit" ?disabled=${this.isLoading} class=${button}>Confirm</button>
+        </div>
+      </form>
+    `;
+  }
+}
+
+// --- 5. Delete Account Modal ---
 @customElement("profile-delete-modal")
 export class ProfileDeleteModal extends LitElement {
   @state() private isOpen = false;
@@ -204,10 +459,11 @@ export class ProfileDeleteModal extends LitElement {
     this.isLoading = true;
 
     try {
-      await api.auth.me.$delete();
+      const res = await withReauth(() => api.auth.me.$delete());
+      if (!res.ok) throw new Error(await getErrorMessage(res));
       window.location.href = "/register";
-    } catch {
-      toast("Error", "Could not delete account", "error");
+    } catch (error: any) {
+      toast("Account not deleted", error?.message || "Try again.", "error");
       this.isLoading = false;
     }
   }
@@ -216,23 +472,23 @@ export class ProfileDeleteModal extends LitElement {
     return html`
       <button
         @click=${() => (this.isOpen = true)}
-        class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 h-11 px-4"
+        class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-error text-error-content hover:bg-error/90 h-11 px-4"
       >
-        Delete Account
+        Delete account
       </button>
 
       ${
         this.isOpen
           ? html`
               <div
-                class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+                class="fixed inset-0 z-50 bg-base-200/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
               >
                 <div
-                  class="grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 relative"
+                  class="grid w-full max-w-lg gap-4 border bg-base-200 p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 relative"
                 >
                   <div class="flex flex-col space-y-1.5">
-                    <h2 class="text-lg font-semibold text-destructive">Are you absolutely sure?</h2>
-                    <p class="text-sm text-muted-foreground">
+                    <h2 class="text-lg font-semibold text-error">Are you absolutely sure?</h2>
+                    <p class="text-sm text-base-content/70">
                       This action cannot be undone. This will permanently delete your account.
                     </p>
                   </div>
@@ -244,7 +500,7 @@ export class ProfileDeleteModal extends LitElement {
                     <input
                       @input=${(e: Event) =>
                         (this.confirmText = (e.target as HTMLInputElement).value)}
-                      class="flex h-11 w-full rounded-lg border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      class="flex h-11 w-full rounded-lg border border-base-content/50 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       placeholder="DELETE"
                     />
                   </div>
@@ -252,14 +508,14 @@ export class ProfileDeleteModal extends LitElement {
                   <div class="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 gap-2">
                     <button
                       @click=${() => (this.isOpen = false)}
-                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent h-11 px-4"
+                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 h-11 px-4"
                     >
                       Cancel
                     </button>
                     <button
                       @click=${this.handleDelete}
                       ?disabled=${this.confirmText !== "DELETE" || this.isLoading}
-                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 h-11 px-4 disabled:opacity-50"
+                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-error text-error-content hover:bg-error/90 h-11 px-4 disabled:opacity-50"
                     >
                       ${this.isLoading ? "Deleting..." : "Confirm Deletion"}
                     </button>

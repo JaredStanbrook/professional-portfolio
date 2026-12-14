@@ -62,11 +62,11 @@ const OutArrow = () => (
 );
 
 const primaryButton =
-  "inline-flex h-11 items-center rounded-full bg-primary px-5 font-medium text-primary-foreground no-underline hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-11 items-center rounded-full bg-primary px-5 font-medium text-primary-content no-underline hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const secondaryButton =
-  "inline-flex h-11 items-center rounded-full bg-card px-5 font-medium text-card-foreground no-underline shadow-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-11 items-center rounded-full bg-base-100 px-5 font-medium text-base-content no-underline shadow-sm hover:bg-base-300 hover:text-base-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const textLink =
-  "group/link inline-flex h-11 items-center font-medium text-foreground no-underline hover:text-primary";
+  "group/link inline-flex h-11 items-center font-medium text-base-content no-underline hover:text-primary";
 
 // ==========================================
 // OPENING
@@ -89,7 +89,7 @@ const Hero: FC = () => {
     <header class="mx-auto max-w-6xl px-4 pb-14 pt-24 sm:px-6 sm:pt-28 lg:px-8">
       <h1
         aria-label={person.name}
-        class="hero-name w-fit text-[clamp(3rem,11vw,6.5rem)] leading-[0.9] text-foreground"
+        class="hero-name w-fit text-[clamp(3rem,11vw,6.5rem)] leading-[0.9] text-base-content"
       >
         <Letters word={first} offset={0} />
         <span class="hidden lg:inline" aria-hidden="true">
@@ -98,15 +98,15 @@ const Hero: FC = () => {
         <Letters word={last} offset={first.length} />
       </h1>
 
-      <p class="mt-6 text-2xl font-semibold leading-tight text-foreground [font-stretch:112%] sm:text-3xl">
+      <p class="mt-6 text-2xl font-semibold leading-tight text-base-content [font-stretch:112%] sm:text-3xl">
         {person.headline}
       </p>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-foreground sm:text-xl">
+      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-base-content sm:text-xl">
         {person.summary}
       </p>
 
       <ul
-        class="mt-5 flex flex-col gap-1 text-[0.95rem] text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-6"
+        class="mt-5 flex flex-col gap-1 text-[0.95rem] text-base-content/70 sm:flex-row sm:flex-wrap sm:gap-x-6"
         aria-label="At a glance"
       >
         <li>
@@ -139,7 +139,7 @@ const Hero: FC = () => {
             ),
         )}
       </ul>
-      <p class="mt-4 text-sm text-muted-foreground">{person.lookingFor}</p>
+      <p class="mt-4 text-sm text-base-content/70">{person.lookingFor}</p>
     </header>
   );
 };
@@ -158,15 +158,13 @@ const Highlights: FC = () => (
         <li>
           <a
             href={h.href}
-            class="group flex h-full flex-col rounded-2xl bg-card p-5 text-card-foreground no-underline shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            class="group flex h-full flex-col rounded-2xl bg-base-100 p-5 text-base-content no-underline shadow-sm transition-colors hover:bg-base-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
           >
             <span class="text-4xl font-bold tabular-nums leading-none [font-stretch:112%]">
               {h.figure}
             </span>
             <span class="mt-3 font-medium leading-snug">{h.label}</span>
-            {h.note && (
-              <span class="mt-2 text-sm leading-snug text-muted-foreground">{h.note}</span>
-            )}
+            {h.note && <span class="mt-2 text-sm leading-snug text-base-content/70">{h.note}</span>}
             <span class="mt-auto pt-4 text-sm font-medium text-primary group-hover:underline">
               See the evidence
             </span>
@@ -201,9 +199,9 @@ const railScript = raw(`<script>
 </script>`);
 
 const railLink =
-  "group flex h-11 items-center text-sm font-medium text-muted-foreground no-underline hover:text-foreground aria-[current]:text-foreground";
+  "group flex h-11 items-center text-sm font-medium text-base-content/70 no-underline hover:text-base-content aria-[current]:text-base-content";
 const railMark =
-  "mr-4 h-0.5 w-8 rounded-full bg-muted-foreground/50 transition-all group-hover:w-14 group-hover:bg-foreground group-aria-[current]:w-14 group-aria-[current]:bg-signal motion-reduce:transition-none";
+  "mr-4 h-0.5 w-8 rounded-full bg-base-content/35 transition-all group-hover:w-14 group-hover:bg-base-content group-aria-[current]:w-14 group-aria-[current]:bg-signal motion-reduce:transition-none";
 
 const Rail: FC = () => (
   // Sticky on the nav, not the list: the nav is only as tall as the list, so
@@ -233,7 +231,7 @@ const Rail: FC = () => (
 // ==========================================
 
 const SectionHeading: FC<{ id: string; children: unknown }> = ({ id, children }) => (
-  <h2 id={`${id}-heading`} class="mb-10 text-3xl text-foreground sm:text-4xl">
+  <h2 id={`${id}-heading`} class="mb-10 text-3xl text-base-content sm:text-4xl">
     {children}
   </h2>
 );
@@ -250,7 +248,7 @@ const ProjectTitle: FC<{ project: Project }> = ({ project: p }) =>
     <a
       href={p.href}
       {...linkProps(p.href)}
-      class="group/link text-foreground no-underline hover:text-primary"
+      class="group/link text-base-content no-underline hover:text-primary"
     >
       {p.title}
       {isExternal(p.href) && <OutArrow />}
@@ -273,7 +271,7 @@ const CaseStudyDetails: FC<{ project: Project; caseStudy: CaseStudy }> = ({
   caseStudy: c,
 }) => (
   <details class="group/case mt-5">
-    <summary class="-mx-3 inline-flex h-11 cursor-pointer items-center rounded-full px-3 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <summary class="-mx-3 inline-flex h-11 cursor-pointer items-center rounded-full px-3 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       <span class="group-open/case:hidden">Read the case study</span>
       <span class="hidden group-open/case:inline">Hide the case study</span>
       <span class="sr-only">: {p.title}</span>
@@ -281,8 +279,8 @@ const CaseStudyDetails: FC<{ project: Project; caseStudy: CaseStudy }> = ({
     <dl class="mt-4 grid gap-4 sm:grid-cols-[11rem_1fr] sm:gap-x-6">
       {caseStudyRows(c).map(([term, text]) => (
         <>
-          <dt class="text-sm font-semibold text-foreground">{term}</dt>
-          <dd class="leading-relaxed text-muted-foreground">
+          <dt class="text-sm font-semibold text-base-content">{term}</dt>
+          <dd class="leading-relaxed text-base-content/70">
             {text}
             {term === "Evidence" && c.links && (
               <span class="mt-1 flex flex-wrap gap-x-5">
@@ -307,7 +305,7 @@ const FeaturedProject: FC<{ project: Project }> = ({ project: p }) => (
     <article
       id={`project-${p.id}`}
       aria-labelledby={`project-${p.id}-title`}
-      class="scroll-mt-24 rounded-2xl bg-card p-6 text-card-foreground shadow-sm sm:p-8"
+      class="scroll-mt-24 rounded-2xl bg-base-100 p-6 text-base-content shadow-sm sm:p-8"
     >
       <div class={p.image ? "grid gap-6 sm:grid-cols-8 sm:gap-8" : ""}>
         <div class={p.image ? "sm:col-span-5" : ""}>
@@ -315,18 +313,18 @@ const FeaturedProject: FC<{ project: Project }> = ({ project: p }) => (
             <ProjectTitle project={p} />
           </h3>
           <p class="mt-1 text-sm font-medium text-primary">{p.kind}</p>
-          <p class="mt-4 leading-relaxed text-muted-foreground">{p.body}</p>
+          <p class="mt-4 leading-relaxed text-base-content/70">{p.body}</p>
           {p.result && (
-            <p class="mt-4 rounded-xl bg-muted px-4 py-3 font-medium leading-snug text-foreground">
+            <p class="mt-4 rounded-xl bg-base-300 px-4 py-3 font-medium leading-snug text-base-content">
               {p.result}
             </p>
           )}
-          <p class="mt-4 text-sm text-muted-foreground">
-            <span class="font-medium text-foreground">Built with:</span> {p.stack.join(", ")}
+          <p class="mt-4 text-sm text-base-content/70">
+            <span class="font-medium text-base-content">Built with:</span> {p.stack.join(", ")}
           </p>
         </div>
         {p.image && (
-          <div class="self-start overflow-hidden rounded-xl bg-muted sm:col-span-3">
+          <div class="self-start overflow-hidden rounded-xl bg-base-300 sm:col-span-3">
             <img
               src={p.image}
               alt={p.imageAlt ?? `Screenshot of ${p.title}`}
@@ -353,14 +351,14 @@ const OtherProject: FC<{ project: Project }> = ({ project: p }) => (
       <ProjectTitle project={p} />
     </h4>
     <p class="mt-1 text-sm text-primary">{p.kind}</p>
-    <p class="mt-2 leading-relaxed text-muted-foreground">{p.body}</p>
-    <p class="mt-2 text-sm text-muted-foreground">{p.stack.join(", ")}</p>
+    <p class="mt-2 leading-relaxed text-base-content/70">{p.body}</p>
+    <p class="mt-2 text-sm text-base-content/70">{p.stack.join(", ")}</p>
   </li>
 );
 
 const RoleRow: FC<{ role: Role }> = ({ role: r }) => (
   <li class="grid gap-2 sm:grid-cols-8 sm:gap-8">
-    <div class="pt-1 text-sm text-muted-foreground sm:col-span-2">
+    <div class="pt-1 text-sm text-base-content/70 sm:col-span-2">
       <p class="tabular-nums">{r.period}</p>
       <p>{r.type}</p>
     </div>
@@ -369,7 +367,7 @@ const RoleRow: FC<{ role: Role }> = ({ role: r }) => (
         {r.title}
         {r.org && (
           <>
-            <span class="font-normal text-muted-foreground [font-stretch:100%]"> at </span>
+            <span class="font-normal text-base-content/70 [font-stretch:100%]"> at </span>
             {r.href ? (
               <a
                 href={r.href}
@@ -385,12 +383,12 @@ const RoleRow: FC<{ role: Role }> = ({ role: r }) => (
           </>
         )}
       </h3>
-      <ul class="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground marker:text-muted-foreground/60">
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed text-base-content/70 marker:text-base-content/42">
         {r.bullets.map((b) => (
           <li>{b}</li>
         ))}
       </ul>
-      <p class="mt-3 text-sm text-foreground/80">{r.skills.join(", ")}</p>
+      <p class="mt-3 text-sm text-base-content/80">{r.skills.join(", ")}</p>
     </div>
   </li>
 );
@@ -407,15 +405,15 @@ const WritingRow: FC<{ post: BlogListItem; locale: string; timeZone: string }> =
     >
       <time
         datetime={post.createdAt}
-        class="pt-1 text-sm tabular-nums text-muted-foreground sm:col-span-2"
+        class="pt-1 text-sm tabular-nums text-base-content/70 sm:col-span-2"
       >
         {formatPostDate(post.createdAt, locale, timeZone)}
       </time>
       <span class="sm:col-span-6">
-        <span class="block text-xl font-semibold leading-tight text-foreground [font-stretch:112%] group-hover:text-primary">
+        <span class="block text-xl font-semibold leading-tight text-base-content [font-stretch:112%] group-hover:text-primary">
           {post.title}
         </span>
-        <span class="mt-1 block text-sm text-muted-foreground">
+        <span class="mt-1 block text-sm text-base-content/70">
           {post.subject}, {post.readTime} min read
         </span>
       </span>
@@ -439,7 +437,7 @@ export const HomePage: FC<{ posts: BlogListItem[]; locale: string; timeZone: str
 
       <div class="space-y-28 lg:col-span-9">
         <Section id="about" title="About">
-          <div class="max-w-prose space-y-4 text-[1.0625rem] leading-relaxed text-muted-foreground">
+          <div class="max-w-prose space-y-4 text-[1.0625rem] leading-relaxed text-base-content/70">
             {person.about.map((p) => (
               <p>{p}</p>
             ))}
@@ -450,12 +448,12 @@ export const HomePage: FC<{ posts: BlogListItem[]; locale: string; timeZone: str
           <dl class="grid gap-x-8 gap-y-6 sm:grid-cols-2">
             {skillGroups.map((g) => (
               <div>
-                <dt class="font-semibold text-foreground">{g.label}</dt>
-                <dd class="mt-1 leading-relaxed text-muted-foreground">{g.items.join(", ")}</dd>
+                <dt class="font-semibold text-base-content">{g.label}</dt>
+                <dd class="mt-1 leading-relaxed text-base-content/70">{g.items.join(", ")}</dd>
               </div>
             ))}
           </dl>
-          <p class="mt-6 text-sm text-muted-foreground">
+          <p class="mt-6 text-sm text-base-content/70">
             Certified: Microsoft SC-900 (Security, Compliance, and Identity Fundamentals).{" "}
             <a href="/it-help-desk" class="text-primary">
               See badges
@@ -470,7 +468,7 @@ export const HomePage: FC<{ posts: BlogListItem[]; locale: string; timeZone: str
             ))}
           </ul>
 
-          <h3 class="mb-6 mt-16 text-2xl text-foreground">More projects</h3>
+          <h3 class="mb-6 mt-16 text-2xl text-base-content">More projects</h3>
           <ul class="grid gap-x-8 gap-y-10 sm:grid-cols-2">
             {otherProjects.map((p) => (
               <OtherProject project={p} />
@@ -491,7 +489,7 @@ export const HomePage: FC<{ posts: BlogListItem[]; locale: string; timeZone: str
 
         <Section id="writing" title="Writing">
           {posts.length === 0 ? (
-            <p class="text-muted-foreground">Nothing published yet.</p>
+            <p class="text-base-content/70">Nothing published yet.</p>
           ) : (
             <ul>
               {posts.map((post) => (
@@ -508,12 +506,12 @@ export const HomePage: FC<{ posts: BlogListItem[]; locale: string; timeZone: str
         </Section>
 
         <Section id="contact" title="Contact">
-          <p class="max-w-prose text-lg leading-relaxed text-muted-foreground">
+          <p class="max-w-prose text-lg leading-relaxed text-base-content/70">
             Email is the best way to reach me. I'm in {person.location}.
           </p>
           <a
             href={`mailto:${person.email}`}
-            class="contact-link mt-6 inline-block break-all text-[clamp(1.5rem,5vw,3rem)] font-bold leading-tight text-foreground no-underline [font-stretch:118%]"
+            class="contact-link mt-6 inline-block break-all text-[clamp(1.5rem,5vw,3rem)] font-bold leading-tight text-base-content no-underline [font-stretch:118%]"
           >
             {person.email}
           </a>

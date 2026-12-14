@@ -6,7 +6,14 @@ import { eq } from "drizzle-orm";
 import * as OTPAuth from "otpauth";
 
 import { Auth } from "../worker/services/auth.service";
-import { users, verificationCodes } from "../worker/schema/auth.schema";
+import {
+  credentials,
+  registerPasskeyVerifySchema,
+  registerUserSchema,
+  users,
+  verificationCodes,
+} from "../worker/schema/auth.schema";
+import { firstIssue } from "../worker/lib/validator";
 import { sessions } from "../worker/schema/session.schema";
 import { userRoles } from "../worker/schema/roles.schema";
 import { hashPassword } from "../worker/lib/crypto";
@@ -31,6 +38,8 @@ const JWT_SECRET = "test-secret-not-a-real-one";
 
 const createAuthConfig = (over: Partial<AuthConfig["security"]> = {}): AuthConfig => ({
   methods: new Set(["password", "pin", "totp"] as any),
+  secondFactors: new Set(["totp"] as const),
+  trustedDeviceDays: 30,
   // Real durations. These were 1000/500 when nothing read them; now that the
   // session row's expiry is enforced, a one-second session expires between one
   // step of a test and the next — which looks like a revocation bug and is not.
@@ -83,6 +92,8 @@ const inContext = async <T>(
     env?: Record<string, unknown>;
     config?: AuthConfig;
     headers?: Record<string, string>;
+    /** A KV that remembers, for flows that store a challenge and read it back. */
+    kv?: any;
   } = {},
 ) => {
   const app = new Hono();
@@ -90,7 +101,13 @@ const inContext = async <T>(
   let error: unknown;
 
   app.all("*", async (c) => {
-    const auth = new Auth(c, db, kvStub(), opts.config ?? createAuthConfig(), () => true);
+    const auth = new Auth(
+      c,
+      db,
+      opts.kv ?? kvStub(),
+      opts.config ?? createAuthConfig(),
+      () => true,
+    );
     try {
       value = await body(auth, c);
     } catch (e) {
@@ -155,25 +172,47 @@ const legacyHash = async (password: string) => {
 };
 
 /**
- * Trigger a reset and read the code back.
- *
- * The template has no mail transport, so `requestPasswordReset` logs the code
- * — which is exactly how a developer would get at it locally, and the only
- * handle a test has on it now that the stored copy is hashed.
+ * A stand-in for the EMAIL binding that keeps what it was given, plus the
+ * env that makes the service use it. Links are read out of the messages, the
+ * one place the plain token exists once it is stored hashed.
  */
-const requestResetAndCaptureCode = async () => {
-  const logged: string[] = [];
-  const original = console.log;
-  console.log = (...args: unknown[]) => logged.push(args.join(" "));
-  try {
-    await inContext((auth) => auth.requestPasswordReset("member@example.com"));
-  } finally {
-    console.log = original;
-  }
-  const match = logged.join("\n").match(/([0-9a-f]{32})/);
-  if (!match) throw new Error("no reset code was logged");
+const mailbox = () => {
+  const sent: any[] = [];
+  const env = {
+    EMAIL: {
+      send: async (message: any) => {
+        sent.push(message);
+        return { messageId: `m${sent.length}` };
+      },
+    },
+    EMAIL_FROM: "noreply@app.test",
+    APP_NAME: "Test App",
+    ORIGIN: "https://app.test",
+  };
+  return { sent, env };
+};
+
+const tokenIn = (message: any) => {
+  const match = String(message?.text).match(/token=([0-9a-f]{32})/);
+  if (!match) throw new Error("no link in the message");
   return match[1];
 };
+
+/** Let work handed to `afterResponse` finish: tests have no `waitUntil`. */
+const settle = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+/** Ask for a reset link and read the token out of the email. */
+const requestResetAndCaptureCode = async (box = mailbox()) => {
+  await inContext((auth) => auth.requestPasswordReset("member@example.com"), { env: box.env });
+  if (box.sent.length === 0) throw new Error("no reset email was sent");
+  return tokenIn(box.sent.at(-1));
+};
+
+/** Make the newest link of each type look older than the one-a-minute cooldown. */
+const ageLinks = () =>
+  db.update(verificationCodes).set({ createdAt: new Date(Date.now() - 120_000).toISOString() });
 
 const cookieFrom = (res: Response) => res.headers.get("set-cookie") ?? "";
 
@@ -290,16 +329,19 @@ describe("session tokens", () => {
 });
 
 describe("password login", () => {
-  it("accepts the right password, by email or by username", async () => {
+  it("accepts the right password by email, not by username", async () => {
     await seedUser();
 
-    for (const identifier of ["member@example.com", "member"]) {
-      const { value, message } = await inContext((auth) =>
-        auth.loginWithPassword(identifier, "correct horse battery"),
-      );
-      expect(message, `login as ${identifier}`).toBeUndefined();
-      expect((value as any).user.email).toBe("member@example.com");
-    }
+    const { value, message } = await inContext((auth) =>
+      auth.loginWithPassword("Member@Example.com", "correct horse battery"),
+    );
+    expect(message).toBeUndefined();
+    expect((value as any).user.email).toBe("member@example.com");
+
+    const byName = await inContext((auth) =>
+      auth.loginWithPassword("member", "correct horse battery"),
+    );
+    expect(byName.message).toBe("Invalid credentials");
   });
 
   it("refuses the wrong password", async () => {
@@ -418,7 +460,7 @@ describe("TOTP as a second factor", () => {
     const { message } = await inContext((auth) =>
       auth.loginWithPassword("member@example.com", "correct horse battery"),
     );
-    expect(message).toBe("TOTP_REQUIRED");
+    expect(message).toBe("SECOND_FACTOR_REQUIRED");
   });
 
   it("completes with a valid code", async () => {
@@ -957,6 +999,65 @@ describe("password reset", () => {
     expect(row.code).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("emails the link to the account, from EMAIL_FROM, pointed at ORIGIN", async () => {
+    await seedUser();
+    const box = mailbox();
+    // The request's Host is the sender's to choose. A link built from it would
+    // deliver the token to whichever host they named.
+    await inContext((auth) => auth.requestPasswordReset("Member@Example.com"), {
+      env: box.env,
+      url: "https://evil.test/forgot-password",
+    });
+
+    expect(box.sent).toHaveLength(1);
+    const [message] = box.sent;
+    expect(message.to).toBe("member@example.com");
+    expect(message.from).toEqual({ email: "noreply@app.test", name: "Test App" });
+    expect(message.text).toContain("https://app.test/reset-password?token=");
+    expect(message.html).toContain("https://app.test/reset-password?token=");
+    expect(message.text).not.toContain("evil.test");
+  });
+
+  it("sends nothing for an unknown or deactivated account, and says so to nobody", async () => {
+    const off = await seedUser({ email: "off@example.com", username: "off" });
+    await db.update(users).set({ isActive: false }).where(eq(users.id, off.id));
+    const box = mailbox();
+
+    for (const email of ["nobody@example.com", "off@example.com"]) {
+      const { error } = await inContext((auth) => auth.requestPasswordReset(email), {
+        env: box.env,
+      });
+      expect(error, email).toBeUndefined();
+    }
+    expect(box.sent).toHaveLength(0);
+    expect(await db.select().from(verificationCodes)).toHaveLength(0);
+  });
+
+  it("sends at most one link a minute, so the form cannot fill an inbox", async () => {
+    await seedUser();
+    const box = mailbox();
+    await requestResetAndCaptureCode(box);
+    await inContext((auth) => auth.requestPasswordReset("member@example.com"), { env: box.env });
+    expect(box.sent).toHaveLength(1);
+
+    await ageLinks();
+    await inContext((auth) => auth.requestPasswordReset("member@example.com"), { env: box.env });
+    expect(box.sent).toHaveLength(2);
+  });
+
+  it("honours only the newest link", async () => {
+    await seedUser();
+    const box = mailbox();
+    const older = await requestResetAndCaptureCode(box);
+    await ageLinks();
+    const newer = await requestResetAndCaptureCode(box);
+
+    const stale = await inContext((auth) => auth.resetPassword(older, "a-brand-new-password"));
+    expect(stale.message).toMatch(/not valid/i);
+    const fresh = await inContext((auth) => auth.resetPassword(newer, "a-brand-new-password"));
+    expect(fresh.message).toBeUndefined();
+  });
+
   it("accepts the real code once, and never again", async () => {
     const user = await seedUser();
     const code = await requestResetAndCaptureCode();
@@ -965,7 +1066,7 @@ describe("password reset", () => {
     expect(first.message).toBeUndefined();
 
     const second = await inContext((auth) => auth.resetPassword(code, "another-new-password"));
-    expect(second.message).toMatch(/invalid or expired/i);
+    expect(second.message).toMatch(/not valid/i);
 
     const { value } = await inContext((auth) =>
       auth.loginWithPassword("member@example.com", "a-brand-new-password"),
@@ -980,7 +1081,56 @@ describe("password reset", () => {
     const { message } = await inContext((auth) =>
       auth.resetPassword("f".repeat(32), "a-brand-new-password"),
     );
-    expect(message).toMatch(/invalid or expired/i);
+    expect(message).toMatch(/not valid/i);
+  });
+
+  it("refuses an expired link", async () => {
+    await seedUser();
+    const code = await requestResetAndCaptureCode();
+    await db
+      .update(verificationCodes)
+      .set({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+
+    const { message } = await inContext((auth) => auth.resetPassword(code, "a-brand-new-password"));
+    expect(message).toMatch(/not valid/i);
+  });
+
+  it("keeps the link when the new password breaks the policy", async () => {
+    await seedUser();
+    const code = await requestResetAndCaptureCode();
+
+    const weak = await inContext((auth) => auth.resetPassword(code, "short"));
+    expect(weak.message).toMatch(/at least 12/);
+    // Choosing a better password should not need a second email.
+    const good = await inContext((auth) => auth.resetPassword(code, "a-brand-new-password"));
+    expect(good.message).toBeUndefined();
+  });
+
+  it("ends a lockout and confirms the email, since the link proved the mailbox", async () => {
+    const user = await seedUser({
+      failedLoginAttempts: 3,
+      lockedUntil: new Date(Date.now() + 900_000).toISOString(),
+      emailVerified: false,
+    });
+    const code = await requestResetAndCaptureCode();
+    await inContext((auth) => auth.resetPassword(code, "a-brand-new-password"));
+
+    const after = await readUser(user.id);
+    expect(after.lockedUntil).toBeNull();
+    expect(after.failedLoginAttempts).toBe(0);
+    expect(after.emailVerified).toBe(true);
+  });
+
+  it("does not skip the second factor", async () => {
+    const secret = new OTPAuth.Secret({ size: 20 }).base32;
+    await seedUser({ totpSecret: secret, totpEnabled: true });
+    const code = await requestResetAndCaptureCode();
+    await inContext((auth) => auth.resetPassword(code, "a-brand-new-password"));
+
+    const { message } = await inContext((auth) =>
+      auth.loginWithPassword("member@example.com", "a-brand-new-password"),
+    );
+    expect(message).toBe("SECOND_FACTOR_REQUIRED");
   });
 
   it("ends every existing session", async () => {
@@ -993,5 +1143,301 @@ describe("password reset", () => {
     // Unlike a password change, a reset spares nothing: the person resetting
     // may not be the person signed in, and that is usually the point.
     expect(((await inContext((a) => a.validateSession(open.token))).value as any).user).toBeNull();
+  });
+});
+
+describe("email confirmation", () => {
+  it("emails a confirmation link on sign-up", async () => {
+    const box = mailbox();
+    await inContext(
+      (auth) =>
+        auth.register({ email: "New@Example.com", password: "a-long-enough-password" } as any),
+      { env: box.env },
+    );
+    await settle();
+
+    expect(box.sent).toHaveLength(1);
+    expect(box.sent[0].to).toBe("new@example.com");
+    expect(box.sent[0].text).toContain("https://app.test/verify-email?token=");
+  });
+
+  it("confirms the address the link was sent to, once", async () => {
+    const user = await seedUser({ emailVerified: false });
+    const box = mailbox();
+    const { value } = await inContext((auth) => auth.sendEmailVerification(user), { env: box.env });
+    expect(value).toBe("sent");
+    const token = tokenIn(box.sent[0]);
+
+    const first = await inContext((auth) => auth.verifyEmail(token));
+    expect(first.message).toBeUndefined();
+    expect((await readUser(user.id)).emailVerified).toBe(true);
+
+    const again = await inContext((auth) => auth.verifyEmail(token));
+    expect(again.message).toMatch(/not valid/i);
+  });
+
+  it("refuses a made-up link and confirms nothing", async () => {
+    const user = await seedUser({ emailVerified: false });
+    await inContext((auth) => auth.sendEmailVerification(user), { env: mailbox().env });
+
+    const { message } = await inContext((auth) => auth.verifyEmail("0".repeat(32)));
+    expect(message).toMatch(/not valid/i);
+    expect((await readUser(user.id)).emailVerified).toBe(false);
+  });
+
+  it("is not a reset link, nor a reset link a confirmation", async () => {
+    const user = await seedUser({ emailVerified: false });
+    const box = mailbox();
+    await inContext((auth) => auth.sendEmailVerification(user), { env: box.env });
+    const confirm = tokenIn(box.sent[0]);
+    const reset = await requestResetAndCaptureCode(box);
+
+    expect(
+      (await inContext((a) => a.resetPassword(confirm, "a-brand-new-password"))).message,
+    ).toMatch(/not valid/i);
+    expect((await inContext((a) => a.verifyEmail(reset))).message).toMatch(/not valid/i);
+  });
+
+  it("resends at most once a minute, and not at all once confirmed", async () => {
+    const user = await seedUser({ emailVerified: false });
+    const box = mailbox();
+    const send = () => inContext((auth) => auth.sendEmailVerification(user), { env: box.env });
+
+    expect((await send()).value).toBe("sent");
+    expect((await send()).value).toBe("too_soon");
+    expect(box.sent).toHaveLength(1);
+
+    const verified = await inContext((auth) =>
+      auth.sendEmailVerification({ ...user, emailVerified: true }),
+    );
+    expect(verified.value).toBe("verified");
+  });
+
+  it("says it is unavailable when the site cannot send email", async () => {
+    const user = await seedUser({ emailVerified: false });
+    const { value } = await inContext((auth) => auth.sendEmailVerification(user), {
+      env: { ORIGIN: "https://app.test" },
+    });
+    expect(value).toBe("unavailable");
+    expect(await db.select().from(verificationCodes)).toHaveLength(0);
+  });
+});
+
+// ==========================================
+// PASSKEYS AND SIGN-UP INPUT
+// ==========================================
+
+const memoryKv = () => {
+  const store = new Map<string, string>();
+  return {
+    put: async (k: string, v: string) => void store.set(k, v),
+    get: async (k: string) => store.get(k) ?? null,
+    delete: async (k: string) => void store.delete(k),
+  } as any;
+};
+
+const PASSKEY_ENV = { RP_ID: "app.test", RP_NAME: "Test", ORIGIN: "https://app.test" };
+const PASSKEY_FAILED = /Could not sign in with a passkey/;
+
+describe("passkeys", () => {
+  it("never signs one account in with another account's passkey", async () => {
+    const victim = await seedUser({ email: "victim@example.com", username: "victim" });
+    const attacker = await seedUser({ email: "attacker@example.com", username: "attacker" });
+    // The attacker's own, genuine passkey.
+    await db.insert(credentials).values({
+      userId: attacker.id,
+      credentialId: "attackers-own-passkey",
+      publicKey: "AAAA",
+      counter: 0,
+    });
+    const kv = memoryKv();
+    const { error, res } = await inContext(
+      async (auth) => {
+        const challengeId = await auth.setChallenge("a-challenge");
+        return auth.verifyPasskeyLogin(
+          "victim@example.com",
+          { id: "attackers-own-passkey", rawId: "attackers-own-passkey" } as any,
+          challengeId,
+        );
+      },
+      { kv, env: PASSKEY_ENV },
+    );
+    expect((error as Error)?.message).toMatch(PASSKEY_FAILED);
+    expect(res.headers.get("set-cookie") ?? "").not.toContain("auth_token");
+    expect(await db.select().from(sessions).where(eq(sessions.userId, victim.id))).toHaveLength(0);
+  });
+
+  it("answers the same for an unknown email, an account with no passkey, and a deactivated one", async () => {
+    await seedUser({ email: "nopasskey@example.com", username: "nopasskey" });
+    const off = await seedUser({ email: "off@example.com", username: "off" });
+    await db.update(users).set({ isActive: false }).where(eq(users.id, off.id));
+    await db.insert(credentials).values({
+      userId: off.id,
+      credentialId: "offs-passkey",
+      publicKey: "AAAA",
+      counter: 0,
+    });
+    for (const email of ["nobody@example.com", "nopasskey@example.com", "off@example.com"]) {
+      const { error } = await inContext((auth) => auth.generatePasskeyLoginOptions(email), {
+        env: PASSKEY_ENV,
+      });
+      expect((error as Error)?.message, email).toMatch(PASSKEY_FAILED);
+    }
+  });
+
+  it("treats a passkey sign-up's email case-insensitively, like every other method", async () => {
+    await seedUser({ email: "member@example.com" });
+    const { error } = await inContext(
+      (auth) => auth.generatePasskeyRegistrationOptions("Member@Example.COM", "Mem"),
+      { env: PASSKEY_ENV },
+    );
+    expect((error as Error)?.message).toMatch(/already registered/);
+  });
+
+  it("puts the name on the passkey the phone shows, falling back to the email", async () => {
+    const { value } = await inContext(
+      (auth) => auth.generatePasskeyRegistrationOptions("New@Example.com", "Pat Key"),
+      { env: PASSKEY_ENV },
+    );
+    expect(value!.options.user.displayName).toBe("Pat Key");
+    expect(value!.options.user.name).toBe("new@example.com");
+    const { value: unnamed } = await inContext(
+      (auth) => auth.generatePasskeyRegistrationOptions("other@example.com"),
+      { env: PASSKEY_ENV },
+    );
+    expect(unnamed!.options.user.displayName).toBe("other@example.com");
+  });
+});
+
+describe("adding a way to sign in", () => {
+  /** Signed in as this row, as the session middleware would have done. */
+  const as = (row: any) => (auth: Auth) => {
+    auth.user = { ...row, roles: ["user"] };
+    return auth;
+  };
+  const NO_EMAIL = /^Add an email to your account first/;
+
+  it("lets a passkey account set a first password, then sign in with it", async () => {
+    const row = await seedUser({ passwordHash: null });
+    const set = await inContext((auth) => as(row)(auth).setPassword("a-long-enough-password"));
+    expect(set.message).toBeUndefined();
+    const login = await inContext((auth) =>
+      auth.loginWithPassword("member@example.com", "a-long-enough-password"),
+    );
+    expect(login.message).toBeUndefined();
+    const methods = await inContext((auth) => auth.signInMethods(row.id));
+    expect(methods.value).toEqual({ password: true, passkeys: 0 });
+  });
+
+  it("won't set a password over one, a weak one, or without an email", async () => {
+    const row = await seedUser();
+    const over = await inContext((auth) => as(row)(auth).setPassword("a-long-enough-password"));
+    expect(over.message).toBe("You already have a password. Change it instead.");
+    // The old one still works.
+    const login = await inContext((auth) =>
+      auth.loginWithPassword("member@example.com", "correct horse battery"),
+    );
+    expect(login.message).toBeUndefined();
+
+    const keyOnly = await seedUser({
+      email: "key@example.com",
+      username: "key",
+      passwordHash: null,
+    });
+    const weak = await inContext((auth) => as(keyOnly)(auth).setPassword("short"));
+    expect(weak.message).toMatch(/^Password must be at least/);
+
+    const noEmail = { ...keyOnly, email: null };
+    const bare = await inContext((auth) => as(noEmail)(auth).setPassword("a-long-enough-password"));
+    expect(bare.message).toMatch(NO_EMAIL);
+  });
+
+  it("offers a password account a passkey, leaving out the ones it has", async () => {
+    const row = await seedUser({ displayName: "Mem" });
+    await db.insert(credentials).values({
+      userId: row.id,
+      credentialId: "phone-passkey",
+      publicKey: "AAAA",
+      counter: 0,
+      transports: ["internal"],
+    });
+    const { value, message } = await inContext(
+      (auth) => as(row)(auth).generatePasskeyAddOptions(),
+      { env: PASSKEY_ENV },
+    );
+    expect(message).toBeUndefined();
+    expect(value!.options.user.name).toBe("member@example.com");
+    expect(value!.options.user.displayName).toBe("Mem");
+    expect(value!.options.excludeCredentials?.map((c) => c.id)).toEqual(["phone-passkey"]);
+    const methods = await inContext((auth) => auth.signInMethods(row.id));
+    expect(methods.value).toEqual({ password: true, passkeys: 1 });
+  });
+
+  it("won't add a passkey when signed out, without an email, or on a stale challenge", async () => {
+    const out = await inContext((auth) => auth.generatePasskeyAddOptions(), { env: PASSKEY_ENV });
+    expect(out.message).toBe("Unauthorized");
+    const row = await seedUser();
+    const bare = await inContext(
+      (auth) => as({ ...row, email: null })(auth).generatePasskeyAddOptions(),
+      { env: PASSKEY_ENV },
+    );
+    expect(bare.message).toMatch(NO_EMAIL);
+    const stale = await inContext(
+      (auth) => as(row)(auth).verifyPasskeyAdd({ id: "x", rawId: "x" } as any, "gone"),
+      { env: PASSKEY_ENV, kv: memoryKv() },
+    );
+    expect(stale.message).toMatch(/^That took too long/);
+    expect(await db.select().from(credentials)).toHaveLength(0);
+  });
+});
+
+describe("sign-up input", () => {
+  it("takes a missing role (null, when there is no picker) as the default", () => {
+    for (const role of [null, undefined, ""]) {
+      const r = registerUserSchema.safeParse({
+        email: "a@example.com",
+        password: "x".repeat(12),
+        role,
+      });
+      expect(r.success, String(role)).toBe(true);
+      if (r.success) expect(r.data.role).toBeUndefined();
+    }
+    const pk = registerPasskeyVerifySchema.shape.role.safeParse(null);
+    expect(pk.success).toBe(true);
+  });
+
+  it("asks for the name the same way on every method: optional, trimmed, blank means none", () => {
+    const parse = (displayName: unknown) =>
+      registerUserSchema.parse({ email: "a@example.com", password: "x".repeat(12), displayName });
+    expect(parse("  Pat  ").displayName).toBe("Pat");
+    expect(parse("   ").displayName).toBeUndefined();
+    expect(parse(undefined).displayName).toBeUndefined();
+    expect(
+      registerUserSchema.safeParse({ email: "a@example.com", displayName: "x".repeat(51) }).success,
+    ).toBe(false);
+  });
+
+  it("lets a sign-up set only its own details, never the server's", () => {
+    const r = registerUserSchema.parse({
+      email: "a@example.com",
+      password: "x".repeat(12),
+      isActive: false,
+      emailVerified: true,
+      failedLoginAttempts: -5,
+      passwordHash: "chosen-by-caller",
+    } as any);
+    for (const key of ["isActive", "emailVerified", "failedLoginAttempts", "passwordHash"]) {
+      expect(r, key).not.toHaveProperty(key);
+    }
+  });
+
+  it("explains a refused request in a sentence, never an object", () => {
+    const r = registerPasskeyVerifySchema.safeParse({ email: "a@example.com", challengeId: "" });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      const message = firstIssue(r.error as any);
+      expect(typeof message).toBe("string");
+      expect(message).not.toMatch(/object|\[/i);
+    }
   });
 });

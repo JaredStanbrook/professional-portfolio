@@ -23,6 +23,7 @@ const STATIC_ROUTES: SitemapEntry[] = [
   { loc: "/blog", changefreq: "weekly", priority: 0.8 },
   { loc: "/it-help-desk", changefreq: "yearly", priority: 0.5 },
   { loc: "/grade-calculator", changefreq: "yearly", priority: 0.5 },
+  { loc: "/cookies", changefreq: "yearly", priority: 0.1 },
 ];
 
 seoRoute.get("/robots.txt", (c) =>

@@ -9,6 +9,7 @@ import {
   isGatedPath,
   liveLink,
 } from "@server/services/access-gate.service";
+import { kits } from "@server/kits";
 
 /**
  * Reachable without a link. Sign-in and sign-up have to be, or an admin could
@@ -16,8 +17,19 @@ import {
  * and favicon are what the "nothing to see here" page itself needs. Add a
  * path here only if a locked-out visitor must reach it.
  */
-const OPEN_PREFIXES = ["/api/", "/static/", "/fonts/", "/web/auth/", "/a/"];
-const OPEN_PATHS = ["/gone", "/login", "/register", "/favicon.svg"];
+// "/m/": a guest's link, which like an emailed link may open in a browser the gate has never seen.
+const OPEN_PREFIXES = ["/api/", "/static/", "/fonts/", "/web/auth/", "/a/", "/m/"];
+const OPEN_PATHS = [
+  "/gone",
+  "/login",
+  "/register",
+  "/favicon.svg",
+  // Emailed links, which may be opened in a browser the gate has never seen.
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/verify-email/resend",
+];
 
 /**
  * Lock the site to invited visitors while ACCESS_GATE is "session" or "link".
@@ -40,7 +52,13 @@ export const accessGate = createMiddleware<AppEnv>(async (c, next) => {
 
   const path = c.req.path;
   if (!isGatedPath(c.env, path)) return next();
-  if (OPEN_PATHS.includes(path) || OPEN_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+  // Plus the paths installed kits declare `public` (webhooks, booking pages).
+  const kitOpen = kits.publicPaths.some((p) => path === p || path.startsWith(`${p}/`));
+  if (
+    kitOpen ||
+    OPEN_PATHS.includes(path) ||
+    OPEN_PREFIXES.some((prefix) => path.startsWith(prefix))
+  ) {
     return next();
   }
 

@@ -7,10 +7,13 @@
 import { Hono } from "hono";
 import { drizzle } from "drizzle-orm/d1";
 import { users, credentials, verificationCodes, authLogs } from "../schema/auth.schema";
+import { userDevices } from "../schema/session.schema";
 import { userRoles, rolePermissions, userPermissions } from "../schema/roles.schema";
 import { blogMetadata } from "../schema/blog.schema";
 import { githubCache } from "../schema/github.schema";
+import { kits } from "../kits";
 import { accessLink } from "../schema/access.schema";
+import { analyticsEvent } from "../schema/analytics.schema";
 import { requireRole } from "../middleware/guard.middleware";
 import { AppEnv } from "@server/types";
 
@@ -43,6 +46,7 @@ devRouter.get("/", async (c) => {
     fetchTableData(db, credentials, "credentials"),
     fetchTableData(db, verificationCodes, "verification_codes"),
     fetchTableData(db, authLogs, "auth_logs"),
+    fetchTableData(db, userDevices, "user_devices"),
 
     // Role tables
     fetchTableData(db, userRoles, "user_roles"),
@@ -52,7 +56,9 @@ devRouter.get("/", async (c) => {
     // Feature tables — add yours here.
     fetchTableData(db, blogMetadata, "blog_metadata"),
     fetchTableData(db, githubCache, "github_repo_cache"),
+    ...kits.tables.map(({ name, table }) => fetchTableData(db, table, name)),
     fetchTableData(db, accessLink, "access_link"),
+    fetchTableData(db, analyticsEvent, "analytics_event"),
   ]);
 
   // Build HTML response
@@ -351,11 +357,13 @@ devRouter.get("/json", async (c) => {
     fetchTableData(db, credentials, "credentials"),
     fetchTableData(db, verificationCodes, "verification_codes"),
     fetchTableData(db, authLogs, "auth_logs"),
+    fetchTableData(db, userDevices, "user_devices"),
     fetchTableData(db, userRoles, "user_roles"),
     fetchTableData(db, rolePermissions, "role_permissions"),
     fetchTableData(db, userPermissions, "user_permissions"),
     fetchTableData(db, blogMetadata, "blog_metadata"),
     fetchTableData(db, githubCache, "github_repo_cache"),
+    ...kits.tables.map(({ name, table }) => fetchTableData(db, table, name)),
     fetchTableData(db, accessLink, "access_link"),
   ]);
 

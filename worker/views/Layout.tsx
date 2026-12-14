@@ -4,6 +4,11 @@ import { type PropsUser } from "@server/schema/auth.schema";
 import type { AppConfig } from "@server/config/app.config";
 import { jsonLdScript, type ResolvedMeta } from "@server/lib/seo";
 import { NavBar } from "./components/NavBar";
+import { CookieConsent } from "./components/CookieConsent";
+import type { OptionalCategory } from "@server/config/cookies.config";
+import { CONSENT_SCRIPT, type Consent } from "@server/lib/consent";
+import { MOTION_SCRIPT } from "@server/lib/motion";
+import { THEME_SCRIPT } from "@server/lib/theme";
 
 interface LayoutProps {
   meta: ResolvedMeta;
@@ -11,7 +16,11 @@ interface LayoutProps {
   app: AppConfig;
   user?: PropsUser | null;
   currentPath?: string;
+  /** Set on a starter kit's pages: styles its bare HTML (worker/index.css). */
+  kit?: string;
   headExtra?: Child;
+  /** The optional cookie categories the site offers, and the visitor's choice. */
+  cookies?: { offered: OptionalCategory[]; consent: Consent | null };
   /**
    * Appended to the stylesheet URL so each deploy gets a new one. Its file
    * name is fixed (`static/main.css`), so without it the stylesheet could not
@@ -80,6 +89,10 @@ export const Layout: FC<LayoutProps> = (props) => {
         )}
 
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <!-- Before the stylesheet and first paint: light or dark (worker/lib/theme.ts). -->
+        <script>
+          ${raw(THEME_SCRIPT)};
+        </script>
         <!-- The one font file. Without a preload the browser only discovers it
              after parsing the stylesheet, and the headline visibly swaps.
              crossorigin is required even same-origin. -->
@@ -99,49 +112,82 @@ export const Layout: FC<LayoutProps> = (props) => {
           type="module"
           src="${isProd ? "/static/client.js" : "/worker/components/main.ts"}"
         ></script>
+        <!-- Before any other script: cookieConsent.allows() (worker/lib/consent.ts). -->
+        <script>
+          ${raw(CONSENT_SCRIPT)};
+        </script>
+        <!-- Before first paint: whether this visit gets motion (worker/lib/motion.ts). -->
+        <script>
+          ${raw(MOTION_SCRIPT)};
+        </script>
         ${props.headExtra}
       </head>
-      <body class="bg-background text-foreground antialiased min-h-screen font-sans flex flex-col">
+      <body
+        id="top"
+        class="bg-base-200 text-base-content antialiased min-h-screen font-sans flex flex-col"
+      >
         <theme-provider defaultTheme="system"></theme-provider>
 
         ${
-          props.meta.bare
-            ? html`<header>
-                <div
-                  class="flex h-16 items-center px-4 font-display text-base font-semibold [font-stretch:112%]"
-                >
-                  ${props.app.name}
-                </div>
-              </header>`
-            : NavBar({
-                appName: props.app.name,
-                user: props.user,
-                currentPath: props.currentPath,
-              })
+          props.meta.standalone
+            ? ""
+            : props.meta.bare
+              ? html`<header>
+                  <div
+                    class="flex h-16 items-center px-4 font-display text-base font-semibold [font-stretch:112%]"
+                  >
+                    ${props.app.name}
+                  </div>
+                </header>`
+              : NavBar({
+                  appName: props.app.name,
+                  user: props.user,
+                  currentPath: props.currentPath,
+                })
         }
 
         <!-- No top offset: the nav is a single floating button in the corner,
              not a bar, so nothing covers the top of the page. Pages keep their
              own top padding clear of it. -->
-        <main hx-boost="true" id="main-content" class="relative flex-grow w-full">
+        <main
+          hx-boost="true"
+          id="main-content"
+          ${props.kit ? html`data-kit="${props.kit}"` : ""}
+          class="relative flex-grow w-full"
+        >
           ${props.children}
         </main>
-        <div id="modal-container"></div>
-
-        <app-toaster></app-toaster>
-
         ${
-          props.meta.bare
+          props.meta.bare || props.meta.standalone
             ? ""
-            : html`<footer class="mt-24 bg-muted/60">
+            : html`<footer class="mt-24 bg-base-300/60">
                 <div
-                  class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-10 text-sm text-muted-foreground sm:flex-row sm:items-baseline sm:justify-between sm:px-6 lg:px-8"
+                  class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-10 text-sm text-base-content/70 sm:flex-row sm:items-baseline sm:justify-between sm:px-6 lg:px-8"
                 >
-                  <p class="font-semibold text-foreground [font-stretch:112%]">${props.app.name}</p>
-                  <p>Made in Perth, served from Cloudflare's edge.</p>
+                  <p class="font-semibold text-base-content [font-stretch:112%]">
+                    ${props.app.name}
+                  </p>
+                  <p class="flex flex-wrap items-baseline gap-x-6">
+                    <span>Made in Perth, served from Cloudflare's edge.</span>
+                    <a
+                      href="/cookies"
+                      ${props.cookies?.offered.length ? raw("data-cookie-preferences") : ""}
+                      class="inline-flex min-h-11 items-center underline-offset-4 hover:text-base-content hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >${props.cookies?.offered.length ? "Cookie preferences" : "Cookies"}</a
+                    >
+                  </p>
                 </div>
               </footer>`
         }
+        ${
+          props.meta.bare || props.meta.standalone || !props.cookies
+            ? ""
+            : CookieConsent(props.cookies)
+        }
+        <!-- After the footer, not between it and <main>: in a column with a gap,
+             these empty elements would each add one above the footer. -->
+        <div id="modal-container"></div>
+        <app-toaster></app-toaster>
       </body>
     </html>
   `;

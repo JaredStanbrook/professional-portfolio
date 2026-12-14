@@ -1,17 +1,28 @@
 # <App name>
 
 <!--
-Fill this in and hand it to Claude Code. Delete any section that does not
-apply. Anything you leave blank, Claude will ask about — or assume, and tell
+Fill this in and hand it to your AI coding agent. Delete any section that does
+not apply. Anything you leave blank, the agent will ask about — or assume, and tell
 you what it assumed.
 
 If you would rather be interviewed than write this cold, docs/brief-prompt.md
 has a prompt to paste into any chat assistant that produces this for you.
+
+This is the only document you write. The agent saves it as design/brief.md and
+writes PRODUCT.md from it (the design side: users, screens, feel), which
+the design skill builds the look from. To change something later, change this and ask
+the agent to update PRODUCT.md to match.
 -->
 
 ## Purpose
 
 What the app does, in one sentence. Who uses it. What they do today instead.
+
+## The one thing
+
+The single most important content on the site: what a visitor came for (a
+shop's collection, a team's fixtures, your list of jobs). The first page
+opens on it, with no heading, blurb and button in front of it.
 
 ## Users and roles
 
@@ -71,7 +82,15 @@ it? Write "none" if not.
 
 ## Look and feel
 
-Three adjectives. Any site whose feel you like, and what specifically about it.
+Three adjectives.
+
+Reference sites, one to three: the URL, and what specifically to take from it
+(the way the list is laid out, the footer, how dense it is). Not to copy its
+colours or words.
+
+- <url> — <what to take>
+
+Existing brand, if any: an old site, a logo file, colours that are fixed.
 
 Density: spacious / balanced / dense
 Default theme: light / dark / follow the system

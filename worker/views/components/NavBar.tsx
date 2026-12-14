@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import { PropsUser } from "@server/schema/auth.schema";
+import { kits } from "@server/kits";
 
 // --- CONFIGURATION ---
 /**
@@ -26,10 +27,12 @@ const menuConfig: Record<string, NavItem[]> = {
     { to: "/admin/resumes", name: "Résumés", icon: "file-text" },
     { to: "/admin/access", name: "Access links", icon: "link" },
     { to: "/admin/logs", name: "System logs", icon: "scroll-text" },
+    { to: "/admin/analytics", name: "Analytics", icon: "chart-column" },
   ],
 };
 
-const getMenuItems = (user: PropsUser | null | undefined) => {
+/** The links a user sees, in the order they spring out. */
+export const getMenuItems = (user: PropsUser | null | undefined) => {
   const items: NavItem[] = [];
   const seen = new Set<string>();
 
@@ -40,20 +43,32 @@ const getMenuItems = (user: PropsUser | null | undefined) => {
       items.push(item);
     }
   }
+
+  // Installed starter kits' links (kit.json "nav"): every signed-in user's
+  // unless the item names roles; "default" in its roles shows it signed out.
+  const roles = user?.roles ?? [];
+  for (const item of kits.nav) {
+    const show = item.roles
+      ? item.roles.some((r) => roles.includes(r) || (r === "default" && !user))
+      : !!user;
+    if (!show || seen.has(item.href)) continue;
+    seen.add(item.href);
+    items.push({ to: item.href, name: item.label, icon: "layers" });
+  }
   return items;
 };
 
 // --- STYLES ---
 // Every bubble — the launcher and each item — is the same frosted circle.
 const bubble =
-  "flex h-14 w-14 items-center justify-center rounded-full bg-card/70 text-foreground shadow-lg backdrop-blur-md transition-colors hover:bg-accent/80 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-14 w-14 items-center justify-center rounded-full bg-base-100/70 text-base-content shadow-lg backdrop-blur-md transition-colors hover:bg-base-300/80 hover:text-base-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 /**
  * The name under each icon. Every item is the same width with its caption
  * centred, so the labels line up along each row of the grid.
  */
 const caption =
-  "pointer-events-none mt-2 block truncate text-center text-xs font-medium text-foreground";
+  "pointer-events-none mt-2 block truncate text-center text-xs font-medium text-base-content";
 
 // --- MAIN NAVBAR ---
 
@@ -89,7 +104,7 @@ export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
   return html`
     <div id="float-nav" class="float-nav" data-open="false">
       <div
-        class="float-nav-backdrop fixed inset-0 z-[90] bg-background/40 backdrop-blur-sm"
+        class="float-nav-backdrop fixed inset-0 z-[90] bg-base-200/40 backdrop-blur-sm"
         aria-hidden="true"
       ></div>
 
@@ -133,19 +148,19 @@ export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
           ${item(
             html`<button type="button" class="${bubble} float-nav-theme" aria-label="Change theme">
               <i
-                data-theme-icon="light"
+                data-theme-mode="light"
                 data-lucide="sun"
                 class="hidden h-6 w-6"
                 aria-hidden="true"
               ></i>
               <i
-                data-theme-icon="dark"
+                data-theme-mode="dark"
                 data-lucide="moon"
                 class="hidden h-6 w-6"
                 aria-hidden="true"
               ></i>
               <i
-                data-theme-icon="system"
+                data-theme-mode="system"
                 data-lucide="laptop"
                 class="h-6 w-6"
                 aria-hidden="true"
@@ -159,7 +174,7 @@ export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
                   html`<button
                     type="button"
                     hx-post="/web/auth/logout"
-                    class="${bubble} text-destructive hover:bg-destructive/15 hover:text-destructive"
+                    class="${bubble} text-error hover:bg-error/15 hover:text-error"
                     aria-label="Log out"
                   >
                     <i data-lucide="log-out" class="h-6 w-6" aria-hidden="true"></i>
@@ -194,13 +209,16 @@ const floatNavScript = raw(`<script>
   function items() { return Array.prototype.slice.call(document.querySelectorAll("#float-nav .float-nav-item")); }
 
   // --- theme ---
-  function theme() { var t = localStorage.getItem(KEY) || "system"; return THEMES.indexOf(t) < 0 ? "system" : t; }
+  // THEME_SCRIPT (worker/lib/theme.ts) set the class before first paint and
+  // left this visit's choice in window.__theme: storage alone forgets a
+  // choice made without consent to remember it.
+  function theme() { var t = window.__theme; return THEMES.indexOf(t) < 0 ? "system" : t; }
   function applyTheme(t) {
     root.classList.remove("light", "dark", "system");
     if (t === "system") root.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
     else root.classList.add(t);
-    document.querySelectorAll("#float-nav [data-theme-icon]").forEach(function (i) {
-      i.classList.toggle("hidden", i.getAttribute("data-theme-icon") !== t);
+    document.querySelectorAll("#float-nav [data-theme-mode]").forEach(function (i) {
+      i.classList.toggle("hidden", i.getAttribute("data-theme-mode") !== t);
     });
     var btn = document.querySelector("#float-nav .float-nav-theme");
     if (btn) btn.setAttribute("aria-label", "Theme: " + t + ". Change theme");
@@ -277,7 +295,11 @@ const floatNavScript = raw(`<script>
     if (t.closest("#float-nav-toggle")) return setOpen(nav().dataset.open !== "true");
     if (t.closest("#float-nav .float-nav-theme")) {
       var next = THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length];
-      localStorage.setItem(KEY, next);
+      // A remembered theme is a functional cookie's job: kept only with consent.
+      if (window.cookieConsent && window.cookieConsent.allows("functional")) {
+        localStorage.setItem(KEY, next);
+      }
+      window.__theme = next;
       return applyTheme(next);
     }
     if (t.closest("#float-nav .float-nav-backdrop") || t.closest("#float-nav a")) setOpen(false);

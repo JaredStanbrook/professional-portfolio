@@ -7,11 +7,18 @@ import "../index.css";
 import "htmx.org";
 
 import { renderIcons } from "./lib/icons";
+// Scroll reveals and page transitions; inert under reduced motion.
+import "./lib/motion";
+// GSAP timelines registered with registerAnimation(): started and reverted
+// around HTMX swaps. GSAP loads only on a page that has a match.
+import "./lib/animations";
 
 import "./ui/AppToaster";
 import "./ui/ThemeProvider";
 import "./ui/ThemeToggle";
 import "./ui/NavUserMenu";
+// First-party analytics: idle until the visitor allows performance cookies.
+import "./analytics";
 
 /**
  * Components only some pages use — sign-in, registration, the profile —
@@ -29,10 +36,13 @@ import "./ui/NavUserMenu";
 const ISLANDS: Record<string, () => Promise<unknown>> = {
   "auth-login": () => import("./auth/AuthLogin"),
   "auth-register": () => import("./auth/AuthRegister"),
-  "totp-verify-modal": () => import("./auth/TotpVerifyModal"),
   "totp-setup-button": () => import("./auth/TotpSetupButton"),
   "profile-editable-name": () => import("./ui/ProfileIslands"),
   "profile-password-modal": () => import("./ui/ProfileIslands"),
+  "profile-passkey-button": () => import("./ui/ProfileIslands"),
+  "profile-phone-verify": () => import("./ui/ProfileIslands"),
+  "profile-sms-2fa": () => import("./ui/ProfileIslands"),
+  "profile-remove-button": () => import("./ui/ProfileIslands"),
   "profile-delete-modal": () => import("./ui/ProfileIslands"),
 };
 
@@ -43,6 +53,35 @@ const loadIslands = (root: ParentNode = document) => {
     }
   }
 };
+
+/**
+ * A form inside an island is sent by the island's own handler. Until the
+ * island's module arrives (the sign-in islands are a large chunk) there is no
+ * handler, and the browser would send the form itself: a full page POST that
+ * lands back where it started, with what was typed lost. So hold the submit,
+ * load the island, and send the same form again once its handler is there.
+ * Capture phase on document, so it runs before HTMX's boost on the form.
+ */
+document.addEventListener(
+  "submit",
+  (event) => {
+    const form = event.target as HTMLFormElement;
+    const island = form.closest?.(Object.keys(ISLANDS).join(","));
+    if (!island || customElements.get(island.localName)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const submitter = (event as SubmitEvent).submitter;
+    loadIslands();
+    customElements.whenDefined(island.localName).then(() =>
+      // After the upgrade, which is where the island attaches its handlers.
+      setTimeout(() => {
+        if (!form.isConnected) return;
+        form.requestSubmit(submitter && submitter.closest("form") === form ? submitter : null);
+      }),
+    );
+  },
+  true,
+);
 
 declare global {
   interface Window {
@@ -127,13 +166,16 @@ document.body.addEventListener("htmx:responseError", (evt: any) => {
 document.body.addEventListener("htmx:afterSwap", (evt: any) => {
   // Only scroll if we're swapping the main content
   if (evt.detail.target?.id === "main-content") {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   }
 });
 
 document.addEventListener("click", (event) => {
-  // 1. Find all details elements that are currently open
-  const openDetails = document.querySelectorAll("details[open]");
+  // 1. Find all details elements that are currently open. A disclosure that
+  //    holds content rather than a menu (a list of people, past sessions)
+  //    carries data-stay-open and is left as the reader set it.
+  const openDetails = document.querySelectorAll("details[open]:not([data-stay-open])");
   const target = event.target as Node;
 
   openDetails.forEach((details) => {

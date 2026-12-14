@@ -60,7 +60,7 @@ const badges = [
 ];
 
 const Panel: FC<{ title: string; children: unknown; class?: string }> = (props) => (
-  <section class={`rounded-2xl bg-card p-6 text-card-foreground sm:p-8 ${props.class ?? ""}`}>
+  <section class={`rounded-2xl bg-base-100 p-6 text-base-content sm:p-8 ${props.class ?? ""}`}>
     <h2 class="mb-4 text-lg font-semibold">{props.title}</h2>
     {props.children}
   </section>
@@ -68,11 +68,11 @@ const Panel: FC<{ title: string; children: unknown; class?: string }> = (props) 
 
 const DataTable: FC<{ rows: Datum[]; label: string; unit: string }> = ({ rows, label, unit }) => (
   <details class="mt-4 text-sm">
-    <summary class="cursor-pointer text-muted-foreground hover:text-foreground">
+    <summary class="cursor-pointer text-base-content/70 hover:text-base-content">
       Show as a table
     </summary>
     <table class="mt-2 w-full text-left">
-      <thead class="text-muted-foreground">
+      <thead class="text-base-content/70">
         <tr>
           <th class="py-1 font-medium">{label}</th>
           <th class="py-1 text-right font-medium">{unit}</th>
@@ -80,7 +80,7 @@ const DataTable: FC<{ rows: Datum[]; label: string; unit: string }> = ({ rows, l
       </thead>
       <tbody>
         {rows.map((r) => (
-          <tr class="odd:bg-muted/50">
+          <tr class="odd:bg-base-300/50">
             <td class="py-1">{r.label}</td>
             <td class="py-1 text-right tabular-nums">{r.value}</td>
           </tr>
@@ -102,7 +102,7 @@ export const ColumnChart: FC<{ rows: Datum[]; name: string; height?: string }> =
   return (
     <figure>
       <div
-        class="flex h-48 items-end gap-[2px] border-b border-border"
+        class="flex h-48 items-end gap-[2px] border-b border-base-content/12"
         role="img"
         aria-label={`${name}: ${rows.map((r) => `${r.label} ${r.value}`).join(", ")}`}
       >
@@ -112,7 +112,7 @@ export const ColumnChart: FC<{ rows: Datum[]; name: string; height?: string }> =
             title={`${r.label}: ${r.value}`}
           >
             {r.value === max && (
-              <span class="mb-1 text-center text-xs tabular-nums text-muted-foreground">
+              <span class="mb-1 text-center text-xs tabular-nums text-base-content/70">
                 {r.value}
               </span>
             )}
@@ -123,7 +123,7 @@ export const ColumnChart: FC<{ rows: Datum[]; name: string; height?: string }> =
           </div>
         ))}
       </div>
-      <figcaption class="mt-2 flex gap-[2px] text-[11px] text-muted-foreground">
+      <figcaption class="mt-2 flex gap-[2px] text-[11px] text-base-content/70">
         {rows.map((r, i) => (
           <span class="flex-1 truncate text-center">
             {rows.length > 12 && i % Math.ceil(rows.length / 6) !== 0 ? "" : r.label}
@@ -143,9 +143,9 @@ const BarList: FC<{ rows: Datum[] }> = ({ rows }) => {
         <li title={`${r.label}: ${r.value}`}>
           <div class="mb-1 flex justify-between text-sm">
             <span>{r.label}</span>
-            <span class="tabular-nums text-muted-foreground">{r.value}</span>
+            <span class="tabular-nums text-base-content/70">{r.value}</span>
           </div>
-          <div class="h-2 rounded-full bg-muted">
+          <div class="h-2 rounded-full bg-base-300">
             <div
               class="h-2 rounded-full bg-primary"
               style={`width:${(r.value / max) * 100}%`}
@@ -166,10 +166,8 @@ export const HelpDeskPage: FC = () => {
     <div class="mx-auto max-w-5xl px-4 pb-10 pt-24 sm:px-6 sm:pt-28">
       <header class="mb-10 max-w-2xl">
         <h1 class="text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02]">Student IT Service Desk</h1>
-        <p class="mt-4 text-sm text-muted-foreground">
-          Murdoch University, August to November 2024
-        </p>
-        <p class="mt-4 text-muted-foreground">
+        <p class="mt-4 text-sm text-base-content/70">Murdoch University, August to November 2024</p>
+        <p class="mt-4 text-base-content/70">
           Workplace learning at Murdoch University: shifts in the library helping students with
           printing, software, connectivity and accounts, plus the small app I built to digitise the
           desk's client records and feedback forms.
@@ -206,7 +204,7 @@ export const HelpDeskPage: FC = () => {
         <Panel title="Support interactions per shift">
           <div class="mb-4">
             <p class="text-4xl font-bold tabular-nums">{total}</p>
-            <p class="text-sm text-muted-foreground">students helped over eight shifts</p>
+            <p class="text-sm text-base-content/70">students helped over eight shifts</p>
           </div>
           <ColumnChart rows={dailyInteractions} name="Interactions per shift" />
           <DataTable rows={dailyInteractions} label="Shift" unit="Interactions" />
@@ -230,7 +228,7 @@ export const HelpDeskPage: FC = () => {
                 title={`${supportModes[0].label}: ${supportModes[0].value}`}
               ></div>
               <div
-                class="bg-muted-foreground/50"
+                class="bg-base-content/35"
                 style={`width:${pct(supportModes[1].value)}`}
                 title={`${supportModes[1].label}: ${supportModes[1].value}`}
               ></div>
@@ -238,15 +236,15 @@ export const HelpDeskPage: FC = () => {
             <dl class="mt-6 grid grid-cols-2 gap-4">
               {supportModes.map((m, i) => (
                 <div>
-                  <dt class="flex items-center gap-2 text-sm text-muted-foreground">
+                  <dt class="flex items-center gap-2 text-sm text-base-content/70">
                     <span
-                      class={`h-2.5 w-2.5 rounded-full ${i === 0 ? "bg-primary" : "bg-muted-foreground/50"}`}
+                      class={`h-2.5 w-2.5 rounded-full ${i === 0 ? "bg-primary" : "bg-base-content/35"}`}
                       aria-hidden="true"
                     ></span>
                     {m.label}
                   </dt>
                   <dd class="text-3xl font-bold tabular-nums">{pct(m.value)}</dd>
-                  <dd class="text-sm text-muted-foreground">{m.value} interactions</dd>
+                  <dd class="text-sm text-base-content/70">{m.value} interactions</dd>
                 </div>
               ))}
             </dl>
@@ -254,7 +252,7 @@ export const HelpDeskPage: FC = () => {
         </div>
 
         <Panel title="The help desk app on GitHub">
-          <p class="mb-4 text-sm text-muted-foreground">
+          <p class="mb-4 text-sm text-base-content/70">
             Weekly commits to{" "}
             <a
               href="https://github.com/JaredStanbrook/it-service-desk"
@@ -272,7 +270,7 @@ export const HelpDeskPage: FC = () => {
             hx-trigger="load"
             hx-swap="innerHTML"
           >
-            <p class="py-12 text-center text-sm text-muted-foreground">Loading commit history…</p>
+            <p class="py-12 text-center text-sm text-base-content/70">Loading commit history…</p>
           </div>
         </Panel>
       </div>
@@ -288,7 +286,7 @@ export const GithubStats: FC<{ weeks: Datum[] | null }> = ({ weeks }) =>
       <DataTable rows={weeks} label="Week" unit="Commits" />
     </>
   ) : (
-    <p class="py-8 text-center text-sm text-muted-foreground">
+    <p class="py-8 text-center text-sm text-base-content/70">
       GitHub is still counting. Try again in a minute.
     </p>
   );

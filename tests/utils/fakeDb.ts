@@ -56,6 +56,7 @@ const createQuery = (data: MockData, fields?: Record<string, any>) => {
     innerJoin: () => query,
     leftJoin: () => query,
     groupBy: () => query,
+    having: () => query,
     orderBy: () => query,
     limit: () => query,
     offset: () => query,
@@ -95,7 +96,8 @@ export const createFakeDb = (data: MockData) => ({
       set() {
         return {
           where() {
-            return Promise.resolve([]);
+            // Awaited as is, or with `.returning()`: either way nothing matched.
+            return Object.assign(Promise.resolve([]), { returning: () => Promise.resolve([]) });
           },
         };
       },

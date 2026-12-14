@@ -45,11 +45,16 @@ export interface PageMeta {
    * Render without the site nav.
    *
    * For a page that is public but does not belong to the signed-in app — a
-   * share link, an unlisted per-recipient page, a print view. Offering "Login"
-   * and "Get Started" to someone who has no account and cannot get one is
+   * share link, an unlisted per-recipient page, a print view. Offering "Sign in"
+   * and "Create account" to someone who has no account and cannot get one is
    * noise at best; pair it with `noindex` when the URL itself is the secret.
    */
   bare?: boolean;
+  /**
+   * Render the page alone: no header, footer or cookie banner, for a page
+   * that brings its own (the example sites under /examples).
+   */
+  standalone?: boolean;
 }
 
 export interface ResolvedMeta {
@@ -63,6 +68,7 @@ export interface ResolvedMeta {
   locale: string;
   /** Layout rather than SEO, but it rides along so Layout has one props bag. */
   bare: boolean;
+  standalone: boolean;
   jsonLd: Record<string, unknown>[];
 }
 
@@ -74,7 +80,17 @@ export interface ResolvedMeta {
  * business ranking. Sign-in and registration forms compete with real content
  * and offer a searcher nothing.
  */
-const NOINDEX_PATHS = ["/login", "/register", "/join", "/admin", "/dev", "/api"];
+const NOINDEX_PATHS = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/join",
+  "/admin",
+  "/dev",
+  "/api",
+];
 
 const isNoindexPath = (pathname: string) =>
   NOINDEX_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -109,6 +125,7 @@ export function resolveMeta(meta: PageMeta, app: AppConfig, url: URL): ResolvedM
     siteName: app.name,
     locale: app.locale,
     bare: meta.bare ?? false,
+    standalone: meta.standalone ?? false,
     jsonLd: meta.jsonLd ?? [],
   };
 }

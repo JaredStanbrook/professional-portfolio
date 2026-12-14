@@ -7,7 +7,9 @@ import type { SafeUser } from "../schema/auth.schema";
  * PERMISSIONS_AVAILABLE var in wrangler.jsonc — the permission strings are
  * `${resource}.${action}` and `${resource}.${action}.any`.
  */
-type Resource = "blogs" | "access"; // Add your objects here
+// Add your objects to the union. Starter kits pass their own name (e.g. "crm"),
+// checked against `<kit>.<action>` permissions the same way.
+type Resource = "blogs" | "access" | (string & {});
 type Action = "read" | "create" | "update" | "delete";
 
 export class AccessControl {
@@ -20,7 +22,12 @@ export class AccessControl {
    * -> If missing: Deny
    * -> If present: Enforce Ownership (User ID must match Resource Owner ID)
    */
-  public authorize(user: SafeUser, resource: Resource, action: Action, resourceOwnerId?: string) {
+  public authorize(
+    user: Pick<SafeUser, "id" | "roles" | "permissions">,
+    resource: Resource,
+    action: Action,
+    resourceOwnerId?: string,
+  ) {
     if (user.roles.includes("admin")) return true;
 
     const globalPermission = `${resource}.${action}.any`;

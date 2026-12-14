@@ -5,6 +5,8 @@ import type { AppEnv } from "@server/types";
 import { resolveMeta } from "@server/lib/seo";
 import { assetVersion } from "@server/lib/asset-version";
 import { Layout } from "@views/Layout";
+import { offeredCategories } from "@server/config/cookies.config";
+import { readConsent } from "@server/lib/consent";
 
 /**
  * The page a visitor sees for a URL that does not exist.
@@ -16,19 +18,19 @@ import { Layout } from "@views/Layout";
  */
 const NotFoundPage: FC = () => (
   <div class="mx-auto max-w-xl px-4 py-32 text-center">
-    <p class="text-sm font-semibold text-muted-foreground">404</p>
+    <p class="text-sm font-semibold text-base-content/70">404</p>
     <h1 class="mt-2 text-3xl font-bold tracking-tight">That page isn't here</h1>
-    <p class="mt-4 text-muted-foreground">The link may be old, or the address mistyped.</p>
+    <p class="mt-4 text-base-content/70">The link may be old, or the address mistyped.</p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
       <a
         href="/"
-        class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/90"
+        class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-content no-underline hover:bg-primary/90"
       >
         See my work
       </a>
       <a
         href="/blog"
-        class="inline-flex h-11 items-center justify-center rounded-full bg-muted px-5 text-sm font-medium no-underline hover:bg-accent"
+        class="inline-flex h-11 items-center justify-center rounded-full bg-base-300 px-5 text-sm font-medium no-underline hover:bg-base-content/10"
       >
         Read the writing
       </a>
@@ -56,6 +58,7 @@ export const renderNotFound = (c: Context<AppEnv>) => {
       user={c.var.auth?.user ?? null}
       currentPath={c.req.path}
       assetVersion={assetVersion(c)}
+      cookies={{ offered: offeredCategories(c.env), consent: readConsent(c) }}
     >
       <NotFoundPage />
     </Layout>,

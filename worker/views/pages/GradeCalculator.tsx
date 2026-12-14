@@ -18,11 +18,11 @@ export const DEFAULT_ROWS: Assessment[] = [
 ];
 
 const inputClass =
-  "h-11 w-full rounded-lg border border-input bg-background px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring";
+  "h-11 w-full rounded-lg border border-base-content/50 bg-base-200 px-3 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-primary";
 
 const Stat: FC<{ label: string; value: string; target?: boolean }> = ({ label, value, target }) => (
-  <div class={`rounded-xl p-4 ${target ? "bg-signal text-signal-foreground" : "bg-muted"}`}>
-    <p class={`text-sm ${target ? "" : "text-muted-foreground"}`}>{label}</p>
+  <div class={`rounded-xl p-4 ${target ? "bg-signal text-signal-content" : "bg-base-300"}`}>
+    <p class={`text-sm ${target ? "" : "text-base-content/70"}`}>{label}</p>
     <p class="mt-1 text-2xl font-bold tabular-nums">{value}</p>
   </div>
 );
@@ -37,9 +37,9 @@ export const GradeResult: FC<{ rows: Assessment[]; expected: string }> = ({ rows
         <Stat label="Weight to come" value={`${s.remainingWeight.toFixed(1)}%`} />
         <Stat label="Target" value={expected ? `${expected}%` : "—"} target />
       </div>
-      <p class="rounded-lg bg-muted p-4 text-sm font-medium">{s.message}</p>
+      <p class="rounded-lg bg-base-300 p-4 text-sm font-medium">{s.message}</p>
       {s.totalWeight !== 100 && s.totalWeight > 0 && (
-        <p class="flex items-center gap-2 text-sm text-muted-foreground">
+        <p class="flex items-center gap-2 text-sm text-base-content/70">
           <i data-lucide="info" class="h-4 w-4 shrink-0" aria-hidden="true"></i>
           Weights add up to {s.totalWeight}%, not 100%.
         </p>
@@ -67,10 +67,10 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
     <GradeResult rows={rows} expected={expected} />
 
     <table class="w-full text-left text-sm">
-      <caption class="caption-bottom pt-3 text-xs text-muted-foreground">
+      <caption class="caption-bottom pt-3 text-xs text-base-content/70">
         Leave a mark blank if it has not been marked yet. Numbers 0 to 100.
       </caption>
-      <thead class="text-muted-foreground">
+      <thead class="text-base-content/70">
         <tr>
           <th class="pb-2 pr-2 font-medium">Assessment</th>
           <th class="pb-2 pr-2 font-medium">Mark %</th>
@@ -83,7 +83,7 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
       <tbody>
         {rows.map((row, i) => (
           <tr>
-            <td class="py-1 pr-2 text-muted-foreground">{i + 1}</td>
+            <td class="py-1 pr-2 text-base-content/70">{i + 1}</td>
             <td class="py-1 pr-2">
               <input
                 name="mark"
@@ -121,7 +121,7 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
                 hx-select="#grade-calc"
                 hx-swap="outerHTML"
                 disabled={rows.length <= 1}
-                class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-base-content/70 hover:bg-error/10 hover:text-error disabled:opacity-40"
                 title="Remove assessment"
               >
                 <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
@@ -142,7 +142,7 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
         hx-target="#grade-calc"
         hx-select="#grade-calc"
         hx-swap="outerHTML"
-        class="inline-flex h-11 items-center gap-2 rounded-full bg-muted px-5 text-sm font-medium hover:bg-accent"
+        class="inline-flex h-11 items-center gap-2 rounded-full bg-base-300 px-5 text-sm font-medium hover:bg-base-content/10"
       >
         <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i> Add assessment
       </button>
@@ -166,7 +166,7 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
     <noscript>
       <button
         type="submit"
-        class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground"
+        class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-content"
       >
         Calculate
       </button>
@@ -176,9 +176,9 @@ export const GradeCalculator: FC<{ rows: Assessment[]; expected: string }> = ({
 
 export const GradeCalculatorPage: FC<{ rows: Assessment[]; expected: string }> = (props) => (
   <div class="mx-auto max-w-3xl px-4 pb-10 pt-24 sm:px-6 sm:pt-28">
-    <div class="rounded-2xl bg-card p-6 text-card-foreground sm:p-10">
+    <div class="rounded-2xl bg-base-100 p-6 text-base-content sm:p-10">
       <h1 class="text-4xl">Grade calculator</h1>
-      <p class="mb-8 mt-2 text-sm text-muted-foreground">
+      <p class="mb-8 mt-2 text-sm text-base-content/70">
         Work out the average you need on what is left to reach your target. Nothing is saved.
       </p>
       <GradeCalculator {...props} />

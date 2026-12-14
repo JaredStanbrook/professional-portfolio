@@ -1,7 +1,9 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import QRCode from "qrcode";
-import { api, toast } from "../lib/utils";
+import { api, toast, withReauth } from "../lib/utils";
+
+const QR_BACKING = "bg-white p-2 rounded-lg shadow-sm"; // theme-exempt: scanners need a white quiet zone
 
 interface TotpSetupResponse {
   secret: string;
@@ -73,9 +75,11 @@ export class TotpSetupButton extends LitElement {
     this.isLoading = true;
 
     try {
-      const res = await api.auth.totp.enable.$post({
-        json: { secret: this.secretData.secret, code: this.code },
-      });
+      const res = await withReauth(() =>
+        api.auth.totp.enable.$post({
+          json: { secret: this.secretData!.secret, code: this.code },
+        }),
+      );
 
       if (!res.ok) throw new Error("Invalid code");
 
@@ -101,7 +105,7 @@ export class TotpSetupButton extends LitElement {
     this.isLoading = true;
 
     try {
-      const res = await api.auth.totp.disable.$delete();
+      const res = await withReauth(() => api.auth.totp.disable.$delete());
       if (!res.ok) throw new Error();
 
       toast("Disabled", "Two-factor authentication removed", "info");
@@ -142,7 +146,7 @@ export class TotpSetupButton extends LitElement {
               <button
                 @click=${this.handleDisable}
                 ?disabled=${this.isLoading}
-                class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground h-11 px-4 disabled:opacity-50"
+                class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 hover:text-base-content h-11 px-4 disabled:opacity-50"
               >
                 ${this.isLoading ? "Disabling..." : "Disable"}
               </button>
@@ -151,7 +155,7 @@ export class TotpSetupButton extends LitElement {
               <button
                 @click=${this.handleEnable}
                 ?disabled=${this.isLoading}
-                class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground h-11 px-4 disabled:opacity-50"
+                class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 hover:text-base-content h-11 px-4 disabled:opacity-50"
               >
                 ${this.isLoading ? "Enabling..." : "Enable"}
               </button>
@@ -166,16 +170,18 @@ export class TotpSetupButton extends LitElement {
 
     return html`
       <div
-        class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+        class="fixed inset-0 z-50 bg-base-200/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
         @click=${() => (this.isModalOpen = false)}
       >
         <div
-          class="grid w-full max-w-md gap-4 border bg-background p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 slide-in-from-bottom-5"
+          class="grid w-full max-w-md gap-4 border bg-base-200 p-6 shadow-lg sm:rounded-lg animate-in zoom-in-95 slide-in-from-bottom-5"
           @click=${(e: Event) => e.stopPropagation()}
         >
           <div class="flex flex-col space-y-1.5 text-center sm:text-left">
-            <h2 class="text-lg font-semibold leading-none tracking-tight">Setup Authenticator</h2>
-            <p class="text-sm text-muted-foreground">
+            <h2 class="text-lg font-semibold leading-none tracking-tight">
+              Set up an authenticator app
+            </h2>
+            <p class="text-sm text-base-content/70">
               Follow the steps below to secure your account.
             </p>
           </div>
@@ -192,14 +198,14 @@ export class TotpSetupButton extends LitElement {
                 ? html`
                     <button
                       @click=${() => (this.isModalOpen = false)}
-                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-input bg-background hover:bg-accent h-11 px-4"
+                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium border border-base-content/50 bg-base-200 hover:bg-base-300 h-11 px-4"
                     >
                       Cancel
                     </button>
                     <button
                       @click=${this.handleVerify}
                       ?disabled=${this.isLoading || this.code.length !== 6}
-                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-4 disabled:opacity-50"
+                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 h-11 px-4 disabled:opacity-50"
                     >
                       ${this.isLoading ? "Verifying..." : "Verify & Activate"}
                     </button>
@@ -211,7 +217,7 @@ export class TotpSetupButton extends LitElement {
                 ? html`
                     <button
                       @click=${() => (this.isModalOpen = false)}
-                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-4"
+                      class="inline-flex items-center justify-center rounded-lg text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 h-11 px-4"
                     >
                       Done
                     </button>
@@ -254,35 +260,33 @@ export class TotpSetupButton extends LitElement {
   private renderScan() {
     return html`
       <div class="space-y-4">
-        <div class="flex flex-col items-center justify-center p-6 border rounded-lg bg-muted/50">
-          <div class="bg-white p-2 rounded-lg shadow-sm">
+        <div class="flex flex-col items-center justify-center p-6 border rounded-lg bg-base-300/50">
+          <div class="${QR_BACKING}">
             <img src="${this.qrCodeUrl}" alt="QR Code" class="w-[150px] h-[150px]" />
           </div>
-          <p class="text-xs text-center text-muted-foreground mt-4">
+          <p class="text-xs text-center text-base-content/70 mt-4">
             Scan this QR code with your authenticator app.
           </p>
         </div>
 
         <div class="space-y-2">
-          <label class="text-xs uppercase text-muted-foreground font-semibold tracking-wider">
-            Or enter code manually
-          </label>
+          <label class="text-sm text-base-content/70"> Or enter code manually </label>
           <div class="flex gap-2">
             <div class="relative flex-1">
               <input
                 readonly
                 .value="${this.secretData?.secret || ""}"
-                class="flex h-11 w-full rounded-lg border border-input bg-muted px-3 py-1 text-xs font-mono shadow-sm"
+                class="flex h-11 w-full rounded-lg border border-base-content/50 bg-base-300 px-3 py-1 text-xs font-mono shadow-sm"
               />
             </div>
             <button
               @click=${this.copyToClipboard}
-              class="inline-flex items-center justify-center rounded-lg border border-input bg-background h-11 w-11 hover:bg-accent text-muted-foreground"
+              class="inline-flex items-center justify-center rounded-lg border border-base-content/50 bg-base-200 h-11 w-11 hover:bg-base-300 text-base-content/70"
             >
               ${
                 this.isCopied
                   ? html`<svg
-                      class="h-4 w-4 text-green-500"
+                      class="h-4 w-4 text-success"
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24"
                       fill="none"
@@ -312,14 +316,14 @@ export class TotpSetupButton extends LitElement {
         </div>
 
         <div class="space-y-2 pt-2">
-          <label class="text-sm font-medium">Verify Code</label>
+          <label class="text-sm font-medium">Code from the app</label>
           <input
             .value="${this.code}"
             @input=${this.handleInput}
             maxlength="6"
             inputmode="numeric"
             placeholder="000 000"
-            class="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-center text-lg tracking-[0.5em] font-mono shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            class="flex h-11 w-full rounded-lg border border-base-content/50 bg-base-200 px-3 py-2 text-center text-lg tracking-[0.5em] font-mono shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           />
         </div>
       </div>
@@ -329,11 +333,9 @@ export class TotpSetupButton extends LitElement {
   private renderSuccess() {
     return html`
       <div class="py-6 flex flex-col items-center text-center space-y-3 animate-in zoom-in-95">
-        <div
-          class="h-12 w-12 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center"
-        >
+        <div class="h-12 w-12 bg-success rounded-full flex items-center justify-center">
           <svg
-            class="h-6 w-6 text-green-600 dark:text-green-400"
+            class="h-6 w-6 text-success-content"
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
             fill="none"
@@ -347,7 +349,7 @@ export class TotpSetupButton extends LitElement {
         </div>
         <div>
           <h3 class="font-semibold text-lg">You're all set!</h3>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-base-content/70">
             Two-factor authentication is now enabled on your account.
           </p>
         </div>
