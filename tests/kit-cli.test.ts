@@ -80,6 +80,13 @@ beforeEach(() => {
   for (const f of ["frugal.json", "package.json", "drizzle/0000_baseline.sql"]) {
     cpSync(join(REPO, f), join(root, f), { recursive: true });
   }
+  mkdirSync(join(root, "worker"), { recursive: true });
+  mkdirSync(join(root, "examples", "notes-demo"), { recursive: true });
+  writeFileSync(join(root, "examples", "notes-demo", "routes.tsx"), "// Notes example");
+  writeFileSync(
+    join(root, "worker", "notes-example.ts"),
+    'import "../examples/notes-demo/routes";',
+  );
   writeFileSync(join(root, ".dev.vars.example"), DEV_VARS);
   mkdirSync(join(root, "kits"));
   writeFileSync(join(root, "kits/index.ts"), registrySource([]));
@@ -167,6 +174,14 @@ describe("kit add", () => {
     );
   });
 
+  it("removes the Notes example from the installed copy", async () => {
+    await addKit(ctx, "example.zip");
+    expect(existsSync(join(root, "examples", "notes-demo"))).toBe(false);
+    expect(readFileSync(join(root, "worker", "notes-example.ts"), "utf8")).toContain(
+      "enabled: false",
+    );
+  });
+
   it("refuses a second copy of an installed kit", async () => {
     await addKit(ctx, "example.zip");
     await expect(addKit(ctx, "example.zip")).rejects.toThrow(
@@ -178,7 +193,7 @@ describe("kit add", () => {
     [
       "a template version outside the kit's range",
       () => writeFileSync(join(root, "frugal.json"), '{"version":"3.3.0"}'),
-      /needs template version >=3\.4\.0 <5\.0\.0; this site is on 3\.3\.0/,
+      /needs template version >=3\.4\.0 <6\.0\.0; this site is on 3\.3\.0/,
     ],
     [
       "a table the site already has",

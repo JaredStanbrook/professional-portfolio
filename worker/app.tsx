@@ -21,6 +21,7 @@ import { cookiesRoute } from "./routes/cookies";
 import { accessGate } from "./middleware/access-gate.middleware.ts";
 import { blogRoute, editorRoute } from "./routes/blog.tsx";
 import { pagesRoute } from "./routes/pages.tsx";
+import { isGateEnabled } from "./services/access-gate.service";
 import { seoRoute } from "./routes/seo";
 import devRouter from "./routes/dev.tsx";
 import { authorizeRoutes, mcpProtocolRoutes } from "./mcp/routes.tsx";
@@ -35,6 +36,12 @@ import type { AppEnv } from "./types";
 // Everything mounted here is admin-only. Add feature routers below rather
 // than re-declaring the role check on each one.
 const admin = new Hono<AppEnv>();
+admin.use("*", async (c, next) => {
+  const path = c.req.path;
+  if ((path === "/admin/access" || path.startsWith("/admin/access/")) && !isGateEnabled(c.env))
+    return c.notFound();
+  await next();
+});
 admin.use("*", requireRole("admin"));
 admin.route("/logs", logsRoute);
 admin.route("/analytics", analyticsAdminRoute);
@@ -74,6 +81,29 @@ const app = new Hono<AppEnv>()
   // MCP sign-in and consent (two factors required). See worker/mcp/routes.tsx.
   .route("/", authorizeRoutes)
 
+  // A standalone kit can supply the public account flow. Template admins use
+  // the explicit sign-in URL and keep their existing account and profile.
+  .get("/", (c, next) => {
+    const kit = kits.primaryAccountKit;
+    return kit ? c.redirect(kit.manifest.routePrefix) : next();
+  })
+  .get("/login", (c, next) => {
+    const kit = kits.primaryAccountKit;
+    return kit && !kit.usesHostAuth && c.req.query("account") !== "admin"
+      ? c.redirect(kit.manifest.routePrefix)
+      : next();
+  })
+  .get("/register", (c, next) => {
+    const registration = kits.primaryAccountKit?.accountRegistration;
+    return registration && !kits.primaryAccountKit?.usesHostAuth
+      ? c.redirect(registration)
+      : next();
+  })
+  .get("/profile", (c, next) => {
+    const kit = kits.primaryAccountKit;
+    return kit && !c.var.auth.user ? c.redirect(kit.manifest.routePrefix) : next();
+  })
+
   // Public pages: the blog (home is its post list), about, the tools.
   .route("/", blogRoute)
   .route("/", pagesRoute)
@@ -104,6 +134,9 @@ const app = new Hono<AppEnv>()
       apps: await listConnectedApps(c.env, user.id),
       signIn: await auth.signInMethods(user.id),
       texting: textFlowsAvailable(c.env),
+      locale: c.var.app.locale,
+      sections: await Promise.all(kits.kits.map((kit) => kit.profileSection?.(c.var.db, user))),
+      smsCallingCode: c.env.SMS_COUNTRY_CODE,
       emailing: emailFlowsAvailable(c.env),
       securityKeys: await auth.securityKeys(user.id),
       trustedDevices: await auth.trustedDevices(user.id),

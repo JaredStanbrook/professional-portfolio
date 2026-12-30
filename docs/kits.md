@@ -6,10 +6,16 @@ file. This page is the contract and the installer.
 
 ## Layout
 
+Keep kit-specific changes in their kit and generic extension points in the
+template. See `worker/lib/kits.ts` for the contract, `worker/kits.ts` for
+wiring and `tests/fixtures/kits/example` for a test kit. Install archives
+through `npm run kit add`, never copy files. Installation removes the Notes
+implementation but retains its schema to preserve data.
+
 ```
 kits/<name>/
   kit.json      manifest (below)
-  index.ts      default-exports defineKit({ manifest, routes, tools, tables })
+  index.ts      default-exports defineKit({ manifest, routes, tools, tables, scheduled })
   routes/       a Hono router, mounted at /<name>
   views/        Hono JSX, bare semantic HTML
   mcp/          tools made with defineTool
@@ -43,6 +49,10 @@ Unknown fields are an error. MCP tool scopes must start `<name>:`, and a tool's
 `permission` must be one the kit declares. The worker refuses to start if any
 rule fails, and says which.
 
+Installing a kit removes the shipped Notes example folder and its routes,
+menu links and MCP tools. The schema remains to preserve existing Notes
+rows. Removing a kit does not restore the example.
+
 ## What a kit gets
 
 - Its router at `/<name>`, after the site layout and the access gate. Guard
@@ -50,7 +60,7 @@ rule fails, and says which.
   `AccessControl.authorize(user, "<name>", action, ownerId)`.
 - `c.render()` and `htmxResponse()` as any page. `hx-boost` sends `HX-Request`
   on ordinary links, so pick fragment responses by `HX-Target`, as
-  `worker/routes/notes.tsx` does.
+  `examples/notes-demo/routes.tsx` does before kit installation.
 - Its pages inside `<main data-kit="<name>">`, which `worker/index.css` styles
   from the theme tokens.
 - Its nav items, tools, permissions, grants and tables (in `/dev`).
@@ -59,11 +69,51 @@ rule fails, and says which.
   Added in 3.6.0: a kit that uses it needs `"frug": ">=3.6.0 …"`.
 - A console warning once per isolate for each missing required env var.
 
+## Scheduled work (4.5.0 and later)
+
+A site can use [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+on its existing Worker. No trigger is enabled by default. Add a top-level
+entry to the site's `wrangler.jsonc` and redeploy. For example, to run every
+minute, merge this schedule with any existing crons.
+
+```json
+{ "triggers": { "crons": ["* * * * *"] } }
+```
+
+Kits that depend on this hook should require `>=4.5.0 <5.0.0` in `kit.json`
+and document their cadence in the kit README. The installer leaves site
+schedules alone. Several kits can share one trigger.
+
+```ts
+export default defineKit({
+  manifest,
+  async scheduled({ cron, scheduledTime }, env) {
+    if (cron !== "* * * * *") return;
+    await runDueJobs(env.DB, scheduledTime);
+  },
+});
+```
+
+Every configured trigger invokes every installed hook. Times are UTC and
+`scheduledTime` is milliseconds since the Unix epoch. Hooks receive raw
+bindings without HTTP middleware or a signed-in user. Await all work.
+The Worker waits for all hooks and reports failed kit names if any throw.
+
+The kit owns durable job state. Claim a bounded batch of due jobs atomically,
+make side effects idempotent, and recover expired claims on later ticks.
+Remove a trigger when no installed kit or site task needs it.
+
 ## UI rules
 
-Semantic HTML and `hx-*` attributes only: no classes, inline styles, icons or
-scripts. Give every swap target a stable `id`, so a restyled UI can keep the
-same routes and ids.
+Use semantic HTML and HTMX attributes in portable kit views. Keep classes,
+inline styles, icons and scripts out of new kit markup. Keep site styling in the host.
+
+Keep stable IDs for swap targets and stable semantic hooks for host styles.
+Put site-specific kit styling in the host's `worker/index.css`, scoped to
+`[data-kit="<name>"]` and the relevant view. Removing and reinstalling a kit
+preserves that stylesheet, but replaces the kit markup. Check that the incoming
+kit retains the hooks used by the host. If it drops them, port the markup to
+the incoming kit or adapt the host rules before shipping the update.
 
 ## Namespacing
 
@@ -80,7 +130,7 @@ a site must do something by hand to upgrade. `frug` is the range of template
 releases the kit is tested on (CI installs it on the oldest and newest release
 in that range). The contract in this page only changes in a template **major**
 release, which may need a kit release; kits should keep the upper bound at the
-next major (`<5.0.0` while the template is on 4.x).
+next major (`<6.0.0` while the template is on 5.x).
 
 ## Installing: `npm run kit`
 
@@ -123,3 +173,34 @@ Schema files must stand alone: they may import each other, `drizzle-orm` and
 
 npm treats `--dry-run` as its own flag unless you write `--` first; the
 installer reads it either way.
+
+### Kits with their own accounts
+
+A kit that handles its own accounts can export `accountRegistration` alongside
+its normal kit definition. Set it to the registration page within the kit's
+route prefix. Its root page must provide sign-in. The template hides its own
+account links on that kit's pages.
+
+When it is the only installed kit, the site root and public sign-in point to
+the kit root, and public registration points to the kit registration page.
+Template administrators can still sign in at `/login?account=admin`.
+
+A kit that uses template accounts can export `usesHostAuth: true` with its
+`accountRegistration` URL. Its own routes read the authenticated user from
+`c.var.auth.user`. The kit remains responsible for domain-level authorization.
+The standard header and footer combine manifest `nav` links with optional
+links returned by `navigation(db, user)` for signed-in users. Return links
+within the kit's route prefix and continue to authorize each destination in
+the kit's routes. Mark a link with `admin: true` to place it in the
+Administration group, visible only to site admins.
+
+An optional `beforeAccountDeletion(db, userId)` hook runs after template
+reauthentication and before identity deletion. A returned message prevents
+deletion. Keep cleanup idempotent so the user can retry after a failure.
+
+### Account profile fields
+
+Implement the optional async `profileSection(db, user)` hook to return
+`{ title, content }` for the signed-in account, or `null` when it does not apply.
+Render a form in `content` that posts to your kit route. Authorize the user and
+validate the submitted fields there, then redirect browser saves to `/profile`.

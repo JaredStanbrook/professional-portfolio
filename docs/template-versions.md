@@ -20,6 +20,10 @@ from, so it can later see what has changed and pull those changes in.
 
 ## Upgrading a site
 
+Agents should follow the [frugal upgrade workflow](../.agents/skills/frugal/references/template-upgrade.md)
+to review release diffs and commit descriptions, preserve site behavior,
+and verify the integrated upgrade.
+
 ```bash
 npm run template                  # what is new since this site's version
 npm run template -- upgrade       # apply everything up to the latest release
@@ -46,6 +50,13 @@ Not applied:
   brand of the template's own site.
 - **Files the site deleted**, such as the notes example. They are listed so
   you can port anything still wanted by hand.
+- **`kits/`.** The site's installed starter kits. Only the registry,
+  `kits/index.ts`, is added, and only to a site that has none yet.
+
+A file the template removes, or turns into a link, that the site had edited
+is removed all the same; otherwise the whole patch would fail to apply. Each
+is listed with the `git diff` that shows the site's edits, still in git
+history, so they can be moved to where the template keeps that file now.
 
 Read each printed changelog section: it names anything that has to be done by
 hand, such as a new var to set in the dashboard.

@@ -23,6 +23,7 @@ const styles: Record<string, string> = {
   default: "bg-base-300 text-base-content/70 border-base-content/12",
 };
 export interface ProfileProps {
+  sections?: ({ title: string; content: import("hono/jsx").Child } | null | undefined)[];
   user: SafeUser;
   config: AuthConfig;
   /** MCP clients holding a grant on this account. */
@@ -35,6 +36,8 @@ export interface ProfileProps {
   signIn?: { password: boolean; passkeys: number };
   /** Texts can be sent here (Twilio, or local development): offer to confirm the mobile. */
   texting?: boolean;
+  locale?: string;
+  smsCallingCode?: string;
   /** Email can be sent here: emailed sign-in codes work. */
   emailing?: boolean;
   /** Security keys for the second step (Auth.securityKeys). */
@@ -167,6 +170,8 @@ export const ProfilePage: FC<ProfileProps> = (props) => {
             <profile-editable-name
               field="phoneNumber"
               label="Mobile number"
+              locale={props.locale}
+              calling-code={props.smsCallingCode}
               value={props.user.phoneNumber || ""}
             ></profile-editable-name>
             {props.user.phoneNumber &&
@@ -203,6 +208,10 @@ export const ProfilePage: FC<ProfileProps> = (props) => {
           </Fact>
         </dl>
       </Row>
+
+      {props.sections?.map(
+        (section) => section && <Row title={section.title}>{section.content}</Row>,
+      )}
 
       {/* Two categories, kept apart: the ways to sign in, then what is asked
           after. A guest has nothing to sign in with until they make an account. */}

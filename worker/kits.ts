@@ -21,6 +21,17 @@ import type { AppEnv } from "./types";
 const codeErrors = (kit: Kit): string[] => {
   const { name, mcpTools = [], tables = [], permissions = [] } = kit.manifest;
   const errors: string[] = [];
+  if (kit.accountRegistration !== undefined) {
+    const registration = URL.parse(kit.accountRegistration, "https://kit.invalid");
+    const prefix = kit.manifest.routePrefix;
+    if (
+      !kit.routes ||
+      !kit.accountRegistration.startsWith(prefix) ||
+      registration?.origin !== "https://kit.invalid" ||
+      (registration.pathname !== prefix && !registration.pathname.startsWith(prefix + "/"))
+    )
+      errors.push(`${name}: accountRegistration must point to a route inside the kit.`);
+  }
   for (const tool of kit.tools ?? []) {
     if (!mcpTools.includes(tool.name)) {
       errors.push(`${name}: MCP tool "${tool.name}" is not listed in kit.json "mcpTools".`);
@@ -99,6 +110,32 @@ export const loadKits = (kits: Kit[], frugVersion: string) => {
   }
 
   const nav: KitNavItem[] = kits.flatMap((k) => k.manifest.nav ?? []);
+  const navigationFor = async (
+    db: AppEnv["Variables"]["db"],
+    user: NonNullable<AppEnv["Variables"]["auth"]["user"]>,
+  ): Promise<KitNavItem[]> => {
+    const groups = await Promise.all(
+      kits.map(async (kit) => {
+        if (!kit.navigation) return [];
+        try {
+          const prefix = kit.manifest.routePrefix;
+          const origin = "https://kit.invalid";
+          return (await kit.navigation(db, user)).filter(({ href }) => {
+            const url = URL.parse(href, origin);
+            return (
+              href.startsWith(prefix) &&
+              url?.origin === origin &&
+              (url.pathname === prefix || url.pathname.startsWith(prefix + "/"))
+            );
+          });
+        } catch {
+          console.warn(`[kits] Could not load navigation for ${kit.manifest.name}.`);
+          return [];
+        }
+      }),
+    );
+    return groups.flat();
+  };
   const tools: McpTool<any, any>[] = kits.flatMap((k) => k.tools ?? []);
   const publicPaths = kits.flatMap((k) => k.manifest.public ?? []);
   const tables = kits.flatMap((k) =>
@@ -126,7 +163,34 @@ export const loadKits = (kits: Kit[], frugVersion: string) => {
     };
   };
 
-  return { kits, router, nav, tools, publicPaths, tables, withKitAuth };
+  const scheduled: NonNullable<Kit["scheduled"]> = async (event, env) => {
+    const results = await Promise.allSettled(kits.map(async (kit) => kit.scheduled?.(event, env)));
+    const failures = results.flatMap((result, i) =>
+      result.status === "rejected" ? [kits[i].manifest.name] : [],
+    );
+    if (failures.length) {
+      throw new AggregateError(
+        results.flatMap((result) => (result.status === "rejected" ? [result.reason] : [])),
+        `Scheduled kits failed: ${failures.join(", ")}`,
+      );
+    }
+  };
+
+  const accountKits = kits.filter((kit) => kit.accountRegistration !== undefined);
+  const primaryAccountKit = kits.length === 1 ? accountKits[0] : undefined;
+  return {
+    kits,
+    scheduled,
+    router,
+    nav,
+    navigationFor,
+    tools,
+    publicPaths,
+    tables,
+    withKitAuth,
+    accountKits,
+    primaryAccountKit,
+  };
 };
 
 export const kits = loadKits(KITS, frugal.version);
