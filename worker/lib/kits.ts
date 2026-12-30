@@ -6,6 +6,7 @@
 
 import type { Hono } from "hono";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SafeUser } from "../schema/auth.schema";
 import type { AppEnv } from "../types";
 import type { McpTool } from "../mcp/tools/define";
 
@@ -24,6 +25,8 @@ export type KitNavItem = {
   href: string;
   /** Roles that see it. Unset: every signed-in user. */
   roles?: string[];
+  /** Show in the Administration group for site admins. */
+  admin?: boolean;
 };
 
 export type KitManifest = {
@@ -261,6 +264,8 @@ export const manifestErrors = (raw: unknown): string[] => {
         if (!under(n.href, prefix)) err(`nav "${n.label}" links to ${n.href}, outside ${prefix}.`);
         if (n.roles !== undefined && !isStringArray(n.roles))
           err(`nav "${n.label}": "roles" must be a list of role names.`);
+        if (n.admin !== undefined && typeof n.admin !== "boolean")
+          err(`nav "${n.label}": "admin" must be true or false.`);
       });
   }
 
@@ -347,6 +352,24 @@ export const checkKitSet = (manifests: KitManifest[], frugVersion: string): stri
 
 export type Kit = {
   manifest: KitManifest;
+  /** Registration URL for a kit with its own public account flow. */
+  accountRegistration?: string;
+  /** Keep the template's sign-in and registration pages for this kit. */
+  usesHostAuth?: boolean;
+  /** Render account-specific fields on /profile. Return null when the kit does not apply. */
+  profileSection?: (
+    db: AppEnv["Variables"]["db"],
+    user: SafeUser,
+  ) => Promise<{ title: string; content: import("hono/jsx").Child } | null>;
+  /** Additional menu links for the authenticated user, within the kit prefix. */
+  navigation?: (db: AppEnv["Variables"]["db"], user: SafeUser) => Promise<KitNavItem[]>;
+  /** Clean up kit data before the authenticated account is deleted. */
+  beforeAccountDeletion?: (db: AppEnv["Variables"]["db"], userId: string) => Promise<string | void>;
+  /** Runs on every Cron Trigger configured by the site. Await all work. */
+  scheduled?: (
+    event: Pick<ScheduledController, "cron" | "scheduledTime">,
+    env: AppEnv["Bindings"],
+  ) => Promise<void>;
   /** Mounted at manifest.routePrefix. */
   routes?: Hono<AppEnv>;
   /** Registered on /mcp alongside the template's own tools. */

@@ -145,6 +145,26 @@ describe("loading kits", () => {
     expect(loaded.publicPaths).toEqual(["/example/hook"]);
   });
 
+  it("uses a kit's public accounts only when it is the sole installed kit", () => {
+    const accounts = { ...example, accountRegistration: "/example?view=register" };
+    const other = {
+      manifest: { name: "other", routePrefix: "/other", version: "1.0.0", frug: "*" },
+    };
+    expect(loadKits([accounts], frugal.version).primaryAccountKit).toBe(accounts);
+    const multiple = loadKits([accounts, other], frugal.version);
+    expect(multiple.accountKits).toEqual([accounts]);
+    expect(multiple.primaryAccountKit).toBeUndefined();
+  });
+
+  it.each(["//kit.invalid/example", "/other", "/example/../other"])(
+    "rejects account registration outside the kit: %s",
+    (accountRegistration) => {
+      expect(() => loadKits([{ ...example, accountRegistration }], frugal.version)).toThrow(
+        /accountRegistration must point to a route inside the kit/,
+      );
+    },
+  );
+
   it("adds kit permissions and grants to the auth config", () => {
     const { withKitAuth } = loadKits([example], frugal.version);
     const config = withKitAuth({
@@ -164,5 +184,47 @@ describe("loading kits", () => {
 
   it("refuses to start with a kit for another template version", () => {
     expect(() => loadKits([example], "9.0.0")).toThrow(/A starter kit cannot load/);
+  });
+});
+
+describe("scheduled kits", () => {
+  const tick = { cron: "* * * * *", scheduledTime: 180000 };
+  const env = {} as import("../worker/types").Bindings;
+  const manifest = (name: string) => ({
+    name,
+    routePrefix: "/" + name,
+    version: "1.0.0",
+    frug: ">=4.5.0 <6.0.0",
+  });
+
+  it("accepts a tick without installed kits", async () => {
+    const { default: worker } = await import("../worker/index");
+    expect(worker.fetch).toBeTypeOf("function");
+    await worker.scheduled(tick, env);
+  });
+
+  it("awaits other kits even when a handler throws synchronously", async () => {
+    const done = vi.fn();
+    const registry = loadKits(
+      [
+        {
+          manifest: manifest("broken"),
+          scheduled() {
+            throw new Error("failed");
+          },
+        },
+        { manifest: manifest("plain") },
+        {
+          manifest: manifest("working"),
+          async scheduled(event, bindings) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            done(event, bindings);
+          },
+        },
+      ],
+      frugal.version,
+    );
+    await expect(registry.scheduled(tick, env)).rejects.toThrow("broken");
+    expect(done).toHaveBeenCalledExactlyOnceWith(tick, env);
   });
 });

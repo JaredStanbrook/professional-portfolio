@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import { PropsUser } from "@server/schema/auth.schema";
+import type { KitNavItem } from "@server/lib/kits";
 import { kits } from "@server/kits";
 
 // --- CONFIGURATION ---
@@ -11,7 +12,7 @@ import { kits } from "@server/kits";
  * on its own (registered in worker/components/lib/icons.ts) and a name, which
  * becomes the accessible label and the caption under the icon.
  */
-type NavItem = { to: string; name: string; icon: string };
+type NavItem = { to: string; name: string; icon: string; admin?: boolean };
 
 const menuConfig: Record<string, NavItem[]> = {
   default: [
@@ -24,21 +25,25 @@ const menuConfig: Record<string, NavItem[]> = {
   editor: [{ to: "/editor", name: "Write", icon: "notebook-pen" }],
   admin: [
     { to: "/editor", name: "Write", icon: "notebook-pen" },
-    { to: "/admin/resumes", name: "Résumés", icon: "file-text" },
-    { to: "/admin/access", name: "Access links", icon: "link" },
-    { to: "/admin/logs", name: "System logs", icon: "scroll-text" },
-    { to: "/admin/analytics", name: "Analytics", icon: "chart-column" },
+    { to: "/admin/resumes", name: "Résumés", icon: "file-text", admin: true },
+    { to: "/admin/access", name: "Access links", icon: "link", admin: true },
+    { to: "/admin/logs", name: "System logs", icon: "scroll-text", admin: true },
+    { to: "/admin/analytics", name: "Analytics", icon: "chart-column", admin: true },
   ],
 };
 
 /** The links a user sees, in the order they spring out. */
-export const getMenuItems = (user: PropsUser | null | undefined) => {
+export const getMenuItems = (
+  user: PropsUser | null | undefined,
+  accessGateEnabled = true,
+  kitNavigation: KitNavItem[] = [],
+) => {
   const items: NavItem[] = [];
   const seen = new Set<string>();
 
   for (const role of ["default", ...(user?.roles ?? [])]) {
     for (const item of menuConfig[role] ?? []) {
-      if (seen.has(item.to)) continue;
+      if ((!accessGateEnabled && item.to === "/admin/access") || seen.has(item.to)) continue;
       seen.add(item.to);
       items.push(item);
     }
@@ -47,13 +52,13 @@ export const getMenuItems = (user: PropsUser | null | undefined) => {
   // Installed starter kits' links (kit.json "nav"): every signed-in user's
   // unless the item names roles; "default" in its roles shows it signed out.
   const roles = user?.roles ?? [];
-  for (const item of kits.nav) {
+  for (const item of [...kits.nav, ...kitNavigation]) {
     const show = item.roles
       ? item.roles.some((r) => roles.includes(r) || (r === "default" && !user))
       : !!user;
-    if (!show || seen.has(item.href)) continue;
+    if (!show || (item.admin && !roles.includes("admin")) || seen.has(item.href)) continue;
     seen.add(item.href);
-    items.push({ to: item.href, name: item.label, icon: "layers" });
+    items.push({ to: item.href, name: item.label, icon: "layers", admin: item.admin });
   }
   return items;
 };
@@ -76,6 +81,8 @@ interface NavBarProps {
   appName: string;
   user?: PropsUser | null;
   currentPath?: string;
+  accessGateEnabled?: boolean;
+  kitNavigation?: KitNavItem[];
 }
 
 /**
@@ -88,7 +95,13 @@ interface NavBarProps {
  * The motion is CSS (`.float-nav*` in worker/index.css); the inline script
  * only picks where each item lands and flips `data-open`.
  */
-export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
+export const NavBar = ({
+  appName,
+  user,
+  currentPath,
+  accessGateEnabled,
+  kitNavigation,
+}: NavBarProps) => {
   const isActive = (to: string) =>
     to === "/" ? currentPath === "/" : !!currentPath?.startsWith(to);
 
@@ -100,6 +113,21 @@ export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
       </div>
     </li>
   `;
+
+  const menuItems = getMenuItems(user, accessGateEnabled, kitNavigation);
+  const adminLinks = menuItems.filter((link) => link.admin);
+  const renderLink = (it: NavItem) =>
+    item(
+      html`<a
+        href="${it.to}"
+        class="${bubble} no-underline ${isActive(it.to) ? "ring-2 ring-primary" : ""}"
+        aria-label="${it.name}"
+        ${isActive(it.to) ? raw('aria-current="page"') : ""}
+      >
+        <i data-lucide="${it.icon}" class="h-6 w-6" aria-hidden="true"></i>
+      </a>`,
+      it.name,
+    );
 
   return html`
     <div id="float-nav" class="float-nav" data-open="false">
@@ -122,19 +150,19 @@ export const NavBar = ({ appName, user, currentPath }: NavBarProps) => {
 
       <nav id="float-nav-menu" aria-label="${appName}" class="float-nav-menu">
         <ul class="contents">
-          ${getMenuItems(user).map((it) =>
-            item(
-              html`<a
-                href="${it.to}"
-                class="${bubble} no-underline ${isActive(it.to) ? "ring-2 ring-primary" : ""}"
-                aria-label="${it.name}"
-                ${isActive(it.to) ? raw('aria-current="page"') : ""}
-              >
-                <i data-lucide="${it.icon}" class="h-6 w-6" aria-hidden="true"></i>
-              </a>`,
-              it.name,
-            ),
-          )}
+          ${menuItems.filter((link) => !link.admin).map(renderLink)}
+          ${
+            adminLinks.length
+              ? html`
+                  <li class="contents">
+                    <h2 class="sr-only">Administration</h2>
+                    <ul class="contents">
+                      ${adminLinks.map(renderLink)}
+                    </ul>
+                  </li>
+                `
+              : ""
+          }
           ${
             user
               ? item(

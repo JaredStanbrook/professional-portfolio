@@ -3,12 +3,15 @@
 import { html, raw } from "hono/html";
 import type { PropsUser } from "@server/schema/auth.schema";
 import { ThemeSwitch } from "./ThemeSwitch";
+import type { KitNavItem } from "@server/lib/kits";
 import { getMenuItems } from "./NavBar";
 
 interface FooterProps {
   appName: string;
   tagline?: string;
   user?: PropsUser | null;
+  accessGateEnabled?: boolean;
+  kitNavigation?: KitNavItem[];
   /** True when the site offers optional cookies: the link then reopens the choice. */
   cookieChoice?: boolean;
 }
@@ -49,8 +52,17 @@ const chevronUp = html`<svg
  * here for anything the nav does not carry (a contact address, a status page,
  * the source); columns size to their content and wrap on a phone.
  */
-export const Footer = ({ appName, tagline, user, cookieChoice }: FooterProps) => {
-  const pages = getMenuItems(user);
+export const Footer = ({
+  appName,
+  tagline,
+  user,
+  cookieChoice,
+  accessGateEnabled,
+  kitNavigation,
+}: FooterProps) => {
+  const items = getMenuItems(user, accessGateEnabled, kitNavigation);
+  const pages = items.filter((item) => !item.admin);
+  const adminLinks = items.filter((item) => item.admin);
 
   return html`
     <footer class="mt-10 border-t">
@@ -67,13 +79,24 @@ export const Footer = ({ appName, tagline, user, cookieChoice }: FooterProps) =>
           </div>
           <nav
             aria-label="Footer"
-            class="flex flex-wrap gap-x-16 gap-y-8 lg:col-span-2 lg:justify-end"
+            class="flex flex-col flex-wrap gap-x-16 gap-y-8 sm:flex-row lg:col-span-2 lg:justify-end"
           >
             ${
               pages.length
                 ? column(
                     "Pages",
                     pages.map(
+                      (item) =>
+                        html`<li><a href="${item.to}" class="${link}">${item.name}</a></li>`,
+                    ),
+                  )
+                : ""
+            }
+            ${
+              adminLinks.length
+                ? column(
+                    "Administration",
+                    adminLinks.map(
                       (item) =>
                         html`<li><a href="${item.to}" class="${link}">${item.name}</a></li>`,
                     ),

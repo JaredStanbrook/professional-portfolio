@@ -107,6 +107,11 @@ Opacity modifiers stay theme-correct and are the idiomatic way to get a tint:
 <div class="bg-primary/10 text-primary border border-primary/20">…</div>
 ```
 
+For destructive actions use text-error and hover:bg-error/10. Use border
+for dividers, border-base-content/50 for fields, focus:ring-2 focus:ring-primary
+for focus and chart-1 through chart-5 for series. Use rounded-lg for fields,
+shadow-sm and font-sans from tokens.
+
 ## Non-colour tokens
 
 - **Radius** — `--radius-field: 0.25rem` drives `rounded-sm` (0),
@@ -403,8 +408,6 @@ time), set inline because an interpolated class is never built:
 <p class="reveal" style="--i: 2">Arrives two beats after its revealed parent.</p>
 ```
 
-The 2.x landing page's sections used every one of these together; they are
-archived in `docs/reference-archive/home/` (do not read it while designing).
 For timelines, scrubbed scroll and pointer-following, use GSAP through
 `registerAnimation()` (`worker/components/lib/animations.ts`), never a bare
 `gsap.to()` that HTMX will orphan. Boosted links between pages cross-fade (the

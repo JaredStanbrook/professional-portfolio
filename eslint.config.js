@@ -1,18 +1,12 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
 
-export default tseslint.config(
+export default defineConfig(
   {
-    ignores: [
-      "dist",
-      "node_modules",
-      ".wrangler",
-      "worker-configuration.d.ts",
-      "_sandbox",
-      "docs/reference-archive",
-    ],
+    ignores: ["dist", "node_modules", ".wrangler", "worker-configuration.d.ts", "_sandbox"],
   },
   {
     // 1. Keep standard JS and TypeScript rules
@@ -33,6 +27,9 @@ export default tseslint.config(
 
     rules: {
       "no-console": ["warn", { allow: ["log", "warn", "error"] }],
+      // Preserve existing lint policy for these ESLint 10 recommended rules.
+      "no-useless-assignment": "off",
+      "preserve-caught-error": "off",
 
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": "warn",

@@ -1,3 +1,4 @@
+import { Footer } from "./components/Footer";
 import { html, raw } from "hono/html";
 import type { FC, Child } from "hono/jsx";
 import { type PropsUser } from "@server/schema/auth.schema";
@@ -10,12 +11,17 @@ import { CONSENT_SCRIPT, type Consent } from "@server/lib/consent";
 import { MOTION_SCRIPT } from "@server/lib/motion";
 import { THEME_SCRIPT } from "@server/lib/theme";
 
+import type { KitNavItem } from "@server/lib/kits";
+
 interface LayoutProps {
   meta: ResolvedMeta;
   children?: Child;
   app: AppConfig;
   user?: PropsUser | null;
   currentPath?: string;
+  accountHome?: string;
+  kitNavigation?: KitNavItem[];
+  accessGateEnabled?: boolean;
   /** Set on a starter kit's pages: styles its bare HTML (worker/index.css). */
   kit?: string;
   headExtra?: Child;
@@ -136,13 +142,19 @@ export const Layout: FC<LayoutProps> = (props) => {
                   <div
                     class="flex h-16 items-center px-4 font-display text-base font-semibold [font-stretch:112%]"
                   >
-                    ${props.app.name}
+                    ${
+                      props.accountHome
+                        ? html`<a href="${props.accountHome}">${props.app.name}</a>`
+                        : props.app.name
+                    }
                   </div>
                 </header>`
               : NavBar({
                   appName: props.app.name,
                   user: props.user,
                   currentPath: props.currentPath,
+                  accessGateEnabled: props.accessGateEnabled,
+                  kitNavigation: props.kitNavigation,
                 })
         }
 
@@ -150,7 +162,7 @@ export const Layout: FC<LayoutProps> = (props) => {
              not a bar, so nothing covers the top of the page. Pages keep their
              own top padding clear of it. -->
         <main
-          hx-boost="true"
+          hx-boost="${props.accountHome ? "false" : "true"}"
           id="main-content"
           ${props.kit ? html`data-kit="${props.kit}"` : ""}
           class="relative flex-grow w-full"
@@ -160,24 +172,14 @@ export const Layout: FC<LayoutProps> = (props) => {
         ${
           props.meta.bare || props.meta.standalone
             ? ""
-            : html`<footer class="mt-24 bg-base-300/60">
-                <div
-                  class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-10 text-sm text-base-content/70 sm:flex-row sm:items-baseline sm:justify-between sm:px-6 lg:px-8"
-                >
-                  <p class="font-semibold text-base-content [font-stretch:112%]">
-                    ${props.app.name}
-                  </p>
-                  <p class="flex flex-wrap items-baseline gap-x-6">
-                    <span>Made in Perth, served from Cloudflare's edge.</span>
-                    <a
-                      href="/cookies"
-                      ${props.cookies?.offered.length ? raw("data-cookie-preferences") : ""}
-                      class="inline-flex min-h-11 items-center underline-offset-4 hover:text-base-content hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      >${props.cookies?.offered.length ? "Cookie preferences" : "Cookies"}</a
-                    >
-                  </p>
-                </div>
-              </footer>`
+            : Footer({
+                appName: props.app.name,
+                tagline: "Made in Perth, served from Cloudflare's edge.",
+                user: props.user,
+                cookieChoice: !!props.cookies?.offered.length,
+                accessGateEnabled: props.accessGateEnabled,
+                kitNavigation: props.kitNavigation,
+              })
         }
         ${
           props.meta.bare || props.meta.standalone || !props.cookies
